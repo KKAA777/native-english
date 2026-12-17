@@ -15,7 +15,7 @@ function head(kind,title){return '<div class="kind">'+kind+'</div>'+(title?'<div
 function zh(z){return z?'<div class="zhline"><button class="zhbtn" data-zh>中 Chinese</button><div class="zh">'+md(z)+'</div></div>':''}
 
 /* ===== timeline ===== */
-function parseMarks(s){return sp(s,' ').filter(Boolean).map(function(tok){var m=tok.match(/^(\w+)@(-?[\d.]+)(?:\.\.(-?[\d.]+))?(?::(.+))?$/);if(!m)return null;return {k:m[1],a:+m[2],b:m[3]!=null?+m[3]:null,lab:m[4]?m[4].replace(/_/g,' '):''}}).filter(Boolean)}
+function parseMarks(s){return sp(s,' ').filter(Boolean).map(function(tok){var m=tok.match(/^(\w+)@(-?\d+(?:\.\d+)?)(?:\.\.(-?\d+(?:\.\d+)?))?(?::(.+))?$/);if(!m)return null;return {k:m[1],a:+m[2],b:m[3]!=null?+m[3]:null,lab:m[4]?m[4].replace(/_/g,' '):''}}).filter(Boolean)}
 function tlSVG(marks,opt){
   opt=opt||{};var W=opt.w||340,Hh=opt.h||96,L=22,R=W-22,y=opt.small?40:56;
   var X=function(v){return L+(v+10)/20*(R-L)};
@@ -156,7 +156,7 @@ var PLACE={
  'below':{x:170,y:157,r:10,s:'The ball is below the box.'},
  'next to':{x:262,y:160,s:'The ball is next to the box.'},'beside':{x:262,y:160,s:'The ball is beside the box.'},'by':{x:262,y:160,s:'The ball is by the box.'},
  'near':{x:300,y:160,s:'The ball is near the box.'},'against':{x:236,y:126,s:'The ball is against the box.'},
- 'behind':{x:240,y:55,back:1,r:12,s:'The ball is behind the box.'},'in front of':{x:150,y:176,r:19,front:1,s:'The ball is in front of the box.'},
+ 'behind':{x:185,y:100,back:1,ghost:1,r:14,s:'The ball is behind the box.'},'in front of':{x:150,y:176,r:19,front:1,s:'The ball is in front of the box.'},
  'between':{x:170,y:160,two:1,s:'The ball is between the boxes.'},'far from':{x:330,y:160,r:10,s:'The ball is far from the box.'}
 };
 var MOVE={
@@ -184,14 +184,14 @@ function prep(b){
   var n=el('<div class="blk prac viz">'+head(mv?'Watch the movement':'Where is the ball?',f[1]||'')+'<div class="stage"></div><div class="psent"></div><div class="tabs"></div><div class="row"><button class="btn small tm">🎯 Test me</button></div><div class="ptest"></div>'+zh(f[2])+'</div>');
   var stg=n.querySelector('.stage'),ps=n.querySelector('.psent'),tabs=n.querySelector('.tabs'),pt=n.querySelector('.ptest'),anim=0,score=0,tries=0;
   function draw(w,cb){var d=(mv?MOVE:PLACE)[w];if(!d)return;var two=(!mv&&d.two);stg.innerHTML=scene({two:two,tunnel:d.tunnel,road:d.road});var svg=stg.firstChild,ball=svg.querySelector('.ball');
-    if(d.back)svg.querySelector('.ballback').appendChild(ball);
+    if(d.back)svg.querySelector('.ballback').appendChild(ball);if(d.ghost){var gh=document.createElementNS(NS,'circle');gh.setAttribute('class','ghost');gh.setAttribute('cx',d.x);gh.setAttribute('cy',d.y+15-(d.r||15));gh.setAttribute('r',d.r||15);svg.querySelector('.ballfront').appendChild(gh)}
     if(!mv){var r=d.r||15;ball.setAttribute('r',r);ball.setAttribute('cx',d.x);ball.setAttribute('cy',(d.y+15-r));ball.classList.add('drop');if(d.x===170&&d.y===108&&!two){svg.querySelector('.bf').classList.add('glass')}if(cb)cb();return}
     if(d.tunnel||d.glass)svg.querySelector('.bf').classList.add('glass');if(d.r)ball.setAttribute('r',d.r);
-    var my=++anim,t0=null,dur=1500,P=d.p;
-    if(d.loop){P=[];for(var k=0;k<=24;k++){var a=Math.PI/2+k/24*Math.PI*2;P.push([170+125*Math.cos(a),110+70*Math.sin(a)])}}
+    var my=++anim,t0=null,dur=d.loop?2400:1500,P=d.p;
+    if(d.loop){P=[];for(var k=0;k<=24;k++){var a=Math.PI/2+k/24*Math.PI*2;P.push([170+135*Math.cos(a),160+26*Math.sin(a)])}}
     function pos(t){var segs=P.length-1,x=t*segs,i=Math.min(segs-1,Math.floor(x)),u=x-i;return [P[i][0]+(P[i+1][0]-P[i][0])*u,P[i][1]+(P[i+1][1]-P[i][1])*u]}
     if(d.loop){var front=svg.querySelector('.ballfront'),back=svg.querySelector('.ballback')}
-    function step(ts){if(my!==anim)return;if(!t0)t0=ts;var t=Math.min(1,(ts-t0)/dur),p=pos(t);ball.setAttribute('cx',p[0]);ball.setAttribute('cy',p[1]);if(d.loop){(p[1]<110?back:front).appendChild(ball)}if(t<1)requestAnimationFrame(step);else if(cb)cb()}
+    function step(ts){if(my!==anim)return;if(!t0)t0=ts;var t=Math.min(1,(ts-t0)/dur),p=pos(t);ball.setAttribute('cx',p[0]);ball.setAttribute('cy',p[1]);if(d.loop){(p[1]<160?back:front).appendChild(ball)}if(t<1)requestAnimationFrame(step);else if(cb)cb()}
     requestAnimationFrame(step)}
   function pick(w){[].forEach.call(tabs.children,function(c){c.classList.toggle('on',c.dataset.w===w)});var d=(mv?MOVE:PLACE)[w];draw(w);ps.innerHTML=md(d.s.replace(new RegExp('\\b('+w.replace(/ /g,'\\s')+')\\b'),'**$1**'))+' <button class="spk" data-say="'+esc(d.s)+'">🔊</button>';pt.innerHTML='';done(n)}
   words.forEach(function(w){var bt=el('<button class="chip">'+esc(w)+'</button>');bt.dataset.w=w;bt.onclick=function(){pick(w)};tabs.appendChild(bt)});

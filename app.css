@@ -184,3 +184,4 @@ svg.scene{width:100%;max-width:420px;display:block;margin:0 auto}
 .actprog{margin:8px 0 4px;display:flex;align-items:center;gap:8px}
 .actprog .bar{display:inline-block;width:120px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .actprog .bar i{display:block;height:100%;background:var(--good)}
+.scene .ghost{fill:none;stroke:#e11d48;stroke-width:2;stroke-dasharray:4 3}

@@ -4,7 +4,7 @@ var C=window.COURSE, V=window.VOCAB;
 var $=function(s,r){return (r||document).querySelector(s)};
 var KEY='nativeEnglish.v1';
 var S=load();
-function load(){try{return Object.assign({done:{},known:{},box:{},writing:{},allzh:false,last:null,voice:'',rate:0.95,level:0},JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return {done:{},known:{},box:{},writing:{},allzh:false,last:null,voice:'',rate:0.95,level:0}}}
+function load(){try{return Object.assign({done:{},known:{},box:{},writing:{},allzh:false,last:null,voice:'',rate:0.95,level:0,sn:{},sc:{},test:{},stat:{r:0,t:0}},JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return {done:{},known:{},box:{},writing:{},allzh:false,last:null,voice:'',rate:0.95,level:0,sn:{},sc:{},test:{},stat:{r:0,t:0}}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function md(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/`(.+?)`/g,'<code>$1</code>')}
@@ -48,11 +48,15 @@ function route(){
   else if(p[0]==='vquiz')vquizView(p[1]);
   else if(p[0]==='settings')settingsView();
   else if(p[0]==='search')searchView();
+  else if(p[0]==='review')reviewView();
+  else if(p[0]==='freq')freqView(p[1]);
+  else if(p[0]==='mean')meanView(p[1]);
+  else if(p[0]==='test')testView(p[1],p[2]);
   else homeView();
   applyZh();
 }
 function setTitle(t){$('#ttl').textContent=t}
-function setTab(t){var map={home:'home',stage:'home',lesson:'home',vocab:'vocab',cards:'vocab',vquiz:'vocab',search:'search',settings:'settings'};[].forEach.call(document.querySelectorAll('.tabbar button'),function(b){b.classList.toggle('act',b.dataset.go===map[t])})}
+function setTab(t){var map={home:'home',review:'home',test:'home',freq:'vocab',mean:'vocab',stage:'home',lesson:'home',vocab:'vocab',cards:'vocab',vquiz:'vocab',search:'search',settings:'settings'};[].forEach.call(document.querySelectorAll('.tabbar button'),function(b){b.classList.toggle('act',b.dataset.go===map[t])})}
 
 /* ---------- views ---------- */
 function stageStats(st){var n=0,d=0;st.units.forEach(function(u){u.lessons.forEach(function(l){n++;if(S.done[l.id])d++})});return {n:n,d:d}}
@@ -63,7 +67,7 @@ function homeView(){
   var h='<div class="hero card"><div class="muted small">From first words to university English</div><h1>Learn English the way native speakers grow up with it</h1>'+
   withZh('<p class="muted" style="margin:4px 0">For adults who learned English at school and university and want it back, the way native speakers use it. Most of the course sits at middle and high school level: clauses, tenses, word forms, real conversations, discussion and clear writing. Grammar is shown, not translated: timelines, scenes, sliders and role-plays you can try.</p>','给在中学和大学学过英语、想重新拾起来的成年人，按母语者的方式来用英语。课程主体是初中和高中水平：从句、时态、词性转换、真实对话、讨论和清晰写作。语法用看得见的方式呈现，而不是靠翻译：可操作的时间线、场景、滑块和情景对话。')+
   '<div class="bar"><i style="width:'+(tot?dn/tot*100:0)+'%"></i></div><div class="small muted" style="margin-top:4px">'+dn+' of '+tot+' lessons done</div>'+
-  '<div class="row"><button class="btn primary" id="cont">Continue: '+esc(nxt.title)+'</button></div></div><div class="grid">';
+  '<div class="row"><button class="btn primary" id="cont">Continue: '+esc(nxt.title)+'</button></div></div>'+dashboard()+'<div class="grid">';
   C.stages.forEach(function(st){var s=stageStats(st);h+='<div class="card stage" data-st="'+st.id+'"><div class="age">'+esc(st.age)+'</div><h3>'+esc(st.title)+'</h3><div class="small muted">'+esc(st.blurb||'')+'</div><div class="zh">'+esc(st.zh||'')+'</div><div class="bar"><i style="width:'+(s.n?s.d/s.n*100:0)+'%"></i></div><div class="small muted">'+s.d+' / '+s.n+' lessons</div></div>'});
   h+='</div><div class="card"><b>Vocabulary</b><div class="small muted">'+V.length.toLocaleString()+' high-frequency words in 7 levels, with definitions, examples and flashcards.</div><div class="row"><button class="btn" onclick="location.hash=\'vocab\'">Open word list</button><button class="btn" onclick="location.hash=\'cards/'+(S.level||0)+'\'">Flashcards</button></div></div>';
   m.innerHTML=h;
@@ -73,21 +77,22 @@ function homeView(){
 function stageView(id){
   var st=C.stages.find(function(s){return s.id===id})||C.stages[0];setTitle(st.title);
   var h='<div class="card"><div class="muted small">'+esc(st.age)+'</div><h1 style="margin:2px 0;font-size:24px">'+esc(st.title)+'</h1>'+withZh('<div>'+md(st.intro||st.blurb||'')+'</div>',st.introZh||st.zh)+'</div>';
-  st.units.forEach(function(u){h+='<div class="unit"><h2>'+esc(u.title)+' <span class="zh" style="display:inline;border:0;padding:0">'+''+'</span></h2>'+(u.zh?'<div class="zh">'+esc(u.zh)+'</div>':'');
-    u.lessons.forEach(function(l){h+='<div class="lesson-row" data-l="'+l.id+'"><span class="n">'+(l.idx+1)+'</span><span class="t">'+esc(l.title)+(l.zt?'<div class="zh" style="margin:0">'+esc(l.zt)+'</div>':'')+'</span>'+(S.done[l.id]?'<span class="ok">✓</span>':'')+'</div>'});h+='</div>'});
+  st.units.forEach(function(u,ui){var si=C.stages.indexOf(st),hasT=u.lessons.some(function(l){return (l.lab&&l.lab.length)||l.blocks.some(function(b){return b.t==='q'})});h+='<div class="unit"><h2>'+esc(u.title)+' <span class="zh" style="display:inline;border:0;padding:0">'+''+'</span></h2>'+(u.zh?'<div class="zh">'+esc(u.zh)+'</div>':'')+(hasT?'<div class="row" style="margin:4px 0 8px"><a class="btn small" href="#test/'+si+'/'+ui+'">Unit test'+(S.test[si+'.'+ui]!=null?' · best '+S.test[si+'.'+ui]+'%':'')+'</a></div>':'');
+    u.lessons.forEach(function(l){h+='<div class="lesson-row" data-l="'+l.id+'"><span class="n">'+(l.idx+1)+'</span><span class="t">'+esc(l.title)+(l.zt?'<div class="zh" style="margin:0">'+esc(l.zt)+'</div>':'')+'</span>'+(lessonScore(l.id)!=null?'<span class="sc">'+lessonScore(l.id)+'%</span>':'')+(S.done[l.id]?'<span class="ok">✓</span>':'')+'</div>'});h+='</div>'});
   $('main').innerHTML=h;
   [].forEach.call(document.querySelectorAll('.lesson-row'),function(r){r.onclick=function(){go('lesson/'+r.dataset.l)}});
 }
 function lessonView(id){
   var l=BYID[id];if(!l){homeView();return}
   S.last=id;save();setTitle(l.stage.title);
-  var h='<div class="lesson"><div class="muted small"><a href="#stage/'+l.stage.id+'">'+esc(l.stage.title)+'</a> · '+esc(l.unit.title)+'</div><h1>'+esc(l.title)+'</h1>'+(l.zt?'<div class="zh">'+esc(l.zt)+'</div>':'');
+  var h='<div class="lesson"><div class="muted small"><a href="#stage/'+l.stage.id+'">'+esc(l.stage.title)+'</a> · '+esc(l.unit.title)+'</div><h1>'+esc(l.title)+'</h1>'+(l.zt?'<div class="zh">'+esc(l.zt)+'</div>':'')+linksRow(l);
   if(l.goal)h+='<div class="goal">'+withZh('<b>Goal:</b> '+md(l.goal[0]),l.goal[1])+'</div>';
   h+='<div id="blks"></div><div class="row" style="margin-top:20px"><button class="btn primary" id="done">'+(S.done[id]?'✓ Completed':'Mark lesson complete')+'</button></div>';
   var prev=LESSONS[l.idx-1],next=LESSONS[l.idx+1];
   h+='<div class="navbtns">'+(prev?'<button class="btn" id="prev">← '+esc(prev.title)+'</button>':'<span></span>')+(next?'<button class="btn" id="next">'+esc(next.title)+' →</button>':'')+'</div></div>';
   $('main').innerHTML=h;
   var box=$('#blks'),tot=0;l.blocks.forEach(function(b,i){var n=render(b,id+'_'+i);if(n){box.appendChild(n);if(/\bprac\b/.test(n.className)&&b.t!=='say'&&b.t!=='w')tot++}});
+  if(l.lab&&l.lab.length)box.parentNode.insertBefore(labSection(l),box.nextSibling);
   var prog=el('<div class="actprog small muted"></div>'),got=0;box.parentNode.insertBefore(prog,box);
   function sp(){prog.innerHTML=tot?'<span class="bar"><i style="width:'+Math.round(got/tot*100)+'%"></i></span> '+got+' of '+tot+' activities done':'';if(tot&&got===tot)prog.innerHTML+=' ✓'}sp();
   box.addEventListener('act',function(){got=Math.min(tot,got+1);sp()});
@@ -184,11 +189,11 @@ function wordRow(e){return '<div class="word'+(S.known[e[0]]?' known':'')+'" dat
 function vocabView(lv){
   lv=lv==null||lv===''?(S.level||0):+lv;S.level=lv;save();setTitle('Vocabulary');
   var ws=lvWords(lv),kn=ws.filter(function(e){return S.known[e[0]]}).length;
-  var h='<div class="card"><b>'+V.length.toLocaleString()+' high-frequency words</b>'+withZh('<div class="small muted">These are everyday words for home, school and work, ranked roughly by how often people use them. Learn them in context: read the definition in English first, say the example aloud, then check the Chinese only if you need it.</div>','这些是家庭、学校和工作中的常用词，大致按使用频率排序。建议先读英文释义、朗读例句，确实需要时再看中文。')+'<div class="seg">';
+  var h=vocabModes('vocab')+'<div class="card"><b>'+V.length.toLocaleString()+' high-frequency words</b>'+withZh('<div class="small muted">These are everyday words for home, school and work, ranked roughly by how often people use them. Learn them in context: read the definition in English first, say the example aloud, then check the Chinese only if you need it.</div>','这些是家庭、学校和工作中的常用词，大致按使用频率排序。建议先读英文释义、朗读例句，确实需要时再看中文。')+'<div class="seg">';
   for(var i=0;i<7;i++)h+='<button data-lv="'+i+'" class="'+(i===lv?'act':'')+'">L'+(i+1)+'</button>';
   h+='</div><div class="small">'+esc(LV[lv])+' · '+kn+' / '+ws.length+' known</div><div class="bar"><i style="width:'+(kn/ws.length*100)+'%"></i></div><div class="row"><button class="btn primary" id="fc">Flashcards</button><button class="btn" id="vq">Quiz</button></div></div><input class="search" id="vs" placeholder="Search all '+V.length+' words…"><div class="card" style="padding:0" id="wl"></div>';
   $('main').innerHTML=h;
-  [].forEach.call(document.querySelectorAll('.seg button'),function(b){b.onclick=function(){go('vocab/'+b.dataset.lv)}});
+  bindModes();[].forEach.call(document.querySelectorAll('.seg button[data-lv]'),function(b){b.onclick=function(){go('vocab/'+b.dataset.lv)}});
   $('#fc').onclick=function(){go('cards/'+lv)};$('#vq').onclick=function(){go('vquiz/'+lv)};
   var wl=$('#wl');function show(list){wl.innerHTML=list.slice(0,400).map(wordRow).join('')+(list.length>400?'<div class="word muted small">Showing first 400. Search to find others.</div>':'')}
   show(ws);
@@ -200,9 +205,9 @@ function wordCard(e,front){
   (front?'':'<p style="margin:10px 0 4px">'+md(e[3]||'')+'</p>'+(e[6]?'<p class="small muted" style="margin:0">'+md(e[6])+'</p>':'')+(e[4]?'<p style="margin:8px 0"><button class="spk" data-say="'+esc(e[4])+'">🔊</button> <i>'+md(e[4])+'</i></p>':'')+(e[7]?'<div class="zh">'+esc(e[7])+'</div><button class="btn small" data-zh>中 Chinese</button>':''));
 }
 function wordModal(e){
-  var ov=el('<div style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center"><div class="card flash" style="width:100%;max-width:620px;margin:0;border-radius:18px 18px 0 0;padding-bottom:calc(env(safe-area-inset-bottom) + 20px)"><div>'+wordCard(e,false)+'</div><div class="row" style="justify-content:center;margin-top:14px"><button class="btn" data-say="'+esc(e[0])+'">🔊 Say</button><button class="btn" id="kn">'+(S.known[e[0]]?'✓ Known':'Mark as known')+'</button><button class="btn" id="cl">Close</button></div></div></div>');
+  var ss=BYW[e[0]]||[];var ov=el('<div style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center"><div class="card flash" style="width:100%;max-width:620px;margin:0;border-radius:18px 18px 0 0;padding-bottom:calc(env(safe-area-inset-bottom) + 20px);max-height:88vh;overflow:auto"><div>'+wordCard(e,false)+'</div>'+(ss.length?'<div class="msenses"><div class="kind">'+ss.length+(ss.length>1?' meanings':' meaning')+' taught in this course</div>'+ss.map(function(i){return senseRow(i,true)}).join('')+'</div>':'')+'<div class="row" style="justify-content:center;margin-top:14px"><button class="btn" data-say="'+esc(e[0])+'">🔊 Say</button><button class="btn" id="kn">'+(S.known[e[0]]?'✓ Known':'Mark as known')+'</button><button class="btn" id="cl">Close</button></div></div></div>');
   document.body.appendChild(ov);applyZh();
-  ov.onclick=function(ev){if(ev.target===ov)ov.remove()};
+  ov.onclick=function(ev){if(ev.target===ov||ev.target.closest('a'))ov.remove()};
   ov.querySelector('#cl').onclick=function(){ov.remove()};
   ov.querySelector('#kn').onclick=function(){if(S.known[e[0]])delete S.known[e[0]];else S.known[e[0]]=1;save();this.textContent=S.known[e[0]]?'✓ Known':'Mark as known';var r=document.querySelector('.word[data-w="'+e[1]+'"]');if(r)r.classList.toggle('known',!!S.known[e[0]])};
 }
@@ -231,6 +236,154 @@ function vquizView(lv){
     $('#nx').onclick=draw}
   draw();
 }
+/* ---------- Word Lab: senses, practice, mastery, scores ---------- */
+var SEN=C.senses||[],SL={},BYW={},LEADS={};
+function sw(sid){return V[SEN[sid][0]-1][0]}
+SEN.forEach(function(s,i){var w=V[s[0]-1][0];(BYW[w]=BYW[w]||[]).push(i)});
+LESSONS.forEach(function(l){(l.lab||[]).forEach(function(sid){SL[sid]=l.id});(l.pre||[]).forEach(function(p){(LEADS[p]=LEADS[p]||[]).push(l.id)})});
+var INT=[0,1,3,7,16,35];
+function today(){return Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)}
+function sn(sid){return S.sn[sid]||[0,0,0,0]}
+function grade(sid,ok){if(sid<0){S.stat.r+=ok?1:0;S.stat.t++;save();return}var s=sn(sid).slice(),t=today();
+  if(ok){s[2]++;if(s[1]<=t){s[0]=Math.min(5,s[0]+1);s[1]=t+INT[s[0]]}}
+  else{s[3]++;s[0]=Math.max(0,s[0]-1);s[1]=t}
+  S.sn[sid]=s;S.stat.r+=ok?1:0;S.stat.t++;save()}
+function seen(sid){var s=S.sn[sid];return !!s&&(s[2]+s[3])>0}
+function learned(sid){return sn(sid)[0]>=1}
+function mastered(sid){return sn(sid)[0]>=3}
+function isDue(sid){var s=S.sn[sid];return !!s&&(s[2]+s[3])>0&&s[1]<=today()}
+function dueList(){var o=[];for(var k in S.sn)if(isDue(+k)&&SEN[+k])o.push(+k);return o}
+function hl(ex,form){if(!form)return md(ex);var i=ex.toLowerCase().indexOf(form.toLowerCase());if(i<0)return md(ex);return md(ex.slice(0,i))+'<b class="hw">'+esc(ex.slice(i,i+form.length))+'</b>'+md(ex.slice(i+form.length))}
+function gapEx(ex,form){var re=new RegExp((/^['’]/.test(form)?'()':'(^|[^A-Za-z])')+form.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z])','i');var m=ex.match(re);if(!m)return null;var i=m.index+m[1].length;return md(ex.slice(0,i))+'<span class="gap">'+form[0]+'_____</span>'+md(ex.slice(i+form.length))}
+function EX(sid,k){var e=SEN[sid][4];return e[(k||0)%e.length]}
+function senseNo(sid){var w=sw(sid),a=BYW[w];return a.length>1?'meaning '+(a.indexOf(sid)+1)+' of '+a.length:''}
+function senseRow(sid,showLesson){var s=SEN[sid],w=sw(sid),m=sn(sid);
+  return '<div class="sense'+(mastered(sid)?' mastered':learned(sid)?' learned':'')+'"><div class="sh"><button class="spk" data-say="'+esc(w)+'">🔊</button><b class="w">'+esc(w)+'</b> <span class="tag">'+esc(s[1])+'</span>'+(senseNo(sid)?' <span class="small muted">'+senseNo(sid)+'</span>':'')+'<span class="dots" title="mastery">'+[1,2,3].map(function(i){return '<i class="'+(m[0]>=i?'on':'')+'"></i>'}).join('')+'</span></div>'+
+  withZh('<div>'+md(s[3])+'</div>'+s[4].map(function(e,j){return '<div class="ex'+(j?' small':'')+'"><button class="spk" data-say="'+esc(e[0])+'">🔊</button> <i>'+hl(e[0],e[1]||w)+'</i></div>'}).join(''),s[5])+
+  (showLesson?'<div class="small muted">Meaning rank #'+senseRank()[sid]+' of '+SEN.length.toLocaleString()+' · tier '+SEN[sid][6]+(SL[sid]&&BYID[SL[sid]]?' · taught in: <a href="#lesson/'+SL[sid]+'">'+esc(BYID[SL[sid]].title)+'</a>':'')+'</div>':'')+'</div>'}
+/* question builders */
+function pickDistinct(list,n,not){var o=[],seen={};not.forEach(function(x){seen[x]=1});shuffle(list).forEach(function(x){if(o.length<n&&!seen[x]){seen[x]=1;o.push(x)}});return o}
+function poolDefs(pool,sid){var pos=SEN[sid][1];var same=pool.filter(function(i){return i!==sid&&SEN[i][1]===pos&&sw(i)!==sw(sid)}),other=pool.filter(function(i){return i!==sid&&sw(i)!==sw(sid)});return same.concat(other)}
+function qMeaning(sid,pool,k){var s=SEN[sid],w=sw(sid),e=EX(sid,k);
+  var sib=BYW[w].filter(function(i){return i!==sid}).map(function(i){return SEN[i][3]});
+  var d=pickDistinct(sib,3,[s[3]]);if(d.length<3)d=d.concat(pickDistinct(poolDefs(pool,sid).map(function(i){return SEN[i][3]}),3-d.length,[s[3]].concat(d)));
+  if(d.length<3)d=d.concat(pickDistinct(SEN.map(function(x){return x[3]}).slice(0,3000),3-d.length,[s[3]].concat(d)));
+  return {sid:sid,ex:k,k:'Meaning',p:'<div class="ex big"><i>'+hl(e[0],e[1]||w)+'</i></div><div>What does <b>'+esc(w)+'</b> mean in this sentence?</div>',opts:shuffle([s[3]].concat(d)),ans:s[3],say:e[0],poly:sib.length>0}}
+function qWord(sid,pool,k){var s=SEN[sid],w=sw(sid),e=EX(sid,k);
+  var ws=poolDefs(pool,sid).map(function(i){return sw(i)});var d=pickDistinct(ws,3,[w]);
+  if(d.length<3){var r=s[0];d=d.concat(pickDistinct(V.slice(Math.max(0,r-60),r+60).filter(function(e){return e[2]===s[1]}).map(function(e){return e[0]}),3-d.length,[w].concat(d)))}
+  if(d.length<3){var r2=s[0];d=d.concat(pickDistinct(V.slice(Math.max(0,r2-150),r2+150).map(function(e){return e[0]}),3-d.length,[w].concat(d)))}
+  return {sid:sid,ex:k,k:'Word',p:'<div class="small muted">'+esc(s[1])+'</div><div class="big">'+md(s[3])+'</div><div>Which word has this meaning?</div>',opts:shuffle([w].concat(d)),ans:w,after:'<i>'+hl(e[0],e[1]||w)+'</i>',say:e[0]}}
+function qSpell(sid,k){var s=SEN[sid],w=sw(sid),e=EX(sid,k),f=e[1],g=f&&gapEx(e[0],f);
+  if(!g){f=w;g='<span class="gap">'+w[0]+'_____</span>'}
+  return {sid:sid,ex:k,k:'Spell',p:'<div class="ex big">'+g+'</div><div class="small muted">Meaning: '+md(s[3])+'</div><div>Type the missing word'+(f.toLowerCase()!==w.toLowerCase()?' (the right form of <b>'+esc(w[0])+'…</b>)':'')+'.</div>',type:true,ans:f,alt:[f,f.replace(/’/g,"'")].concat(/^['’]/.test(f)?[w]:[]),after:'<i>'+hl(e[0],e[1]||w)+'</i>',say:e[0]}}
+function qFor(sid,pool,k,x){return k==='m'?qMeaning(sid,pool,x):k==='w'?qWord(sid,pool,x):qSpell(sid,x)}
+function mixedKind(sid){var b=sn(sid)[0];return b<=1?'m':b===2?'w':'s'}
+/* runner */
+function runner(box,qs,opts){
+  var i=0,right=0,res=[];opts=opts||{};
+  function fin(){var pct=qs.length?Math.round(right/qs.length*100):0;if(opts.done)opts.done(pct,right,qs.length);
+    box.innerHTML='<div class="result"><div class="score '+(pct>=80?'good':pct>=60?'mid':'low')+'">'+pct+'%</div><div>'+right+' of '+qs.length+' right</div>'+
+    (res.filter(function(r){return !r.ok&&r.sid>=0}).length?'<div class="small muted" style="margin-top:8px">Review these:</div>'+res.filter(function(r){return !r.ok&&r.sid>=0}).map(function(r){return senseRow(r.sid,false)}).join(''):'<div class="small muted">Every answer right.</div>')+
+    '<div class="row"><button class="btn" data-again>Try again</button>'+(opts.next?'<button class="btn primary" data-nx>'+esc(opts.next[0])+'</button>':'')+'</div></div>';applyZh();
+    box.querySelector('[data-again]').onclick=function(){qs=shuffle(qs).map(function(q){return q.sid<0?q:q.type?qSpell(q.sid,q.ex):q.k==='Word'?qWord(q.sid,opts.pool||[],q.ex):qMeaning(q.sid,opts.pool||[],q.ex)});i=0;right=0;res=[];draw()};
+    if(opts.next)box.querySelector('[data-nx]').onclick=opts.next[1]}
+  function draw(){if(i>=qs.length){fin();return}var q=qs[i];window.__q=q;
+    box.innerHTML='<div class="qhead"><span class="kind">'+esc(q.k)+(q.poly?' · one word, many meanings':'')+'</span><span class="small muted">'+(i+1)+' / '+qs.length+' · '+right+' right</span></div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="qp">'+q.p+'</div>'+
+    (q.type?'<div class="row"><input class="search" style="flex:1;margin:0" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn primary" data-ck>Check</button></div>':'<div class="opts"></div>')+'<div class="fb"></div><div class="aft"></div><div class="row"><button class="btn" data-nx style="display:none">Next →</button></div>';
+    var fb=box.querySelector('.fb'),nx=box.querySelector('[data-nx]'),tries=0;
+    function finish(ok){res.push({sid:q.sid,ok:ok});if(ok)right++;grade(q.sid,ok);fb.className='fb '+(ok?'good':'bad');fb.innerHTML=ok?'✓ Right':'✗ The answer is <b>'+esc(q.ans)+'</b>';if(q.after)box.querySelector('.aft').innerHTML=q.after;if(q.say)speak(q.say);nx.style.display='';nx.focus&&nx.focus()}
+    nx.onclick=function(){i++;draw()};
+    if(q.type){var inp=box.querySelector('input'),ck=box.querySelector('[data-ck]');
+      function check(){if(box.dataset.lock==i)return;var ok=q.alt.some(function(a){return norm(a)===norm(inp.value)});if(ok||tries>=1){box.dataset.lock=i;ck.disabled=true;finish(ok)}else{tries++;fb.className='fb bad';fb.innerHTML='Not quite. Hint: '+q.ans.length+' letters, starts with <b>'+esc(q.ans.slice(0,2))+'</b>. One more try.'}}
+      ck.onclick=check;inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();if(nx.style.display==='')nx.click();else check()}};setTimeout(function(){try{inp.focus()}catch(e){}},30)}
+    else{var ob=box.querySelector('.opts');q.opts.forEach(function(o){var b=el('<button class="opt">'+md(o)+'</button>');b.onclick=function(){if(ob.dataset.d)return;ob.dataset.d=1;[].forEach.call(ob.children,function(c,j){if(q.opts[j]===q.ans)c.classList.add('right')});if(o!==q.ans)b.classList.add('wrong');finish(o===q.ans)};ob.appendChild(b)})}
+  }
+  draw();
+}
+/* lesson word lab */
+var ROUNDS=[['m','1 · Meaning','See the word in a sentence. Choose what it means there. If the word has other meanings, they appear as wrong answers, so you learn to tell them apart.'],['w','2 · Word','Read a meaning. Choose the word. This trains recall: getting from an idea to the English word.'],['s','3 · Spell','Type the missing word in the right form. This is the hardest step and the one that makes a word yours.'],['v','4 · Review','Meanings from earlier lessons come back here on a fixed plan, often in a new sentence or a new situation. Common and flexible meanings come back more often. Meanings you personally got wrong and that are due again today are added too.']];
+function lessonScore(id){var s=S.sc[id];if(!s)return null;var v=[];['m','w','s','v'].forEach(function(k){if(s[k]!=null)v.push(s[k])});return v.length?Math.round(v.reduce(function(a,b){return a+b},0)/v.length):null}
+function labSection(l){
+  var ids=l.lab,n=ids.length;
+  var wrap=el('<div class="lab card"><div class="labh"><div><div class="kind">Word Lab</div><b>'+n+' word meanings in this lesson</b><div class="small muted" id="labst"></div></div></div>'+
+    withZh('<div class="small muted">Each card is one meaning of one word. Many common words have several meanings, and each one is taught separately. Learn the cards and practise them in three rounds. The fourth round brings back meanings from earlier lessons on a fixed plan: common and flexible meanings return more often. A meaning counts as <b>mastered</b> when you get it right on three different days.</div>','每张卡是一个词的一个义项。很多常用词有好几个意思，每个意思单独教。先看卡片，再分三轮练习。第四轮按固定计划复习前面课程的义项，常用和灵活的义项复习次数更多。一个义项在三个不同的日子都答对，才算“掌握”。')+
+    '<div class="seg labtabs"><button data-r="learn" class="act">Learn</button>'+ROUNDS.map(function(r){return '<button data-r="'+r[0]+'">'+r[1].split(' · ')[1]+(r[0]==='v'&&l.rev&&l.rev.length?' ('+l.rev.length+')':'')+'<span class="rs" data-rs="'+r[0]+'"></span></button>'}).join('')+'</div><div class="labbody"></div></div>');
+  var body=wrap.querySelector('.labbody');
+  function st(){var ms=ids.filter(mastered).length,ln=ids.filter(learned).length,sc=lessonScore(l.id);wrap.querySelector('#labst').innerHTML='<span class="bar"><i style="width:'+(ms/n*100)+'%"></i></span> '+ms+' mastered · '+ln+' learned · '+n+' total'+(sc!=null?' · lesson score <b>'+sc+'%</b>':'');
+    var s=S.sc[l.id]||{};[].forEach.call(wrap.querySelectorAll('[data-rs]'),function(x){var v=s[x.dataset.rs];x.textContent=v!=null?' '+v+'%':''})}
+  function tab(r){[].forEach.call(wrap.querySelectorAll('.labtabs button'),function(b){b.classList.toggle('act',b.dataset.r===r)});
+    if(r==='learn'){body.innerHTML='<div class="small muted" style="margin:8px 0">Read the meaning, say the example aloud, then press a round above.</div>'+ids.map(function(i){return senseRow(i,false)}).join('');applyZh();return}
+    var R=ROUNDS.find(function(x){return x[0]===r}),qs;
+    if(r==='v'){var rv=l.rev||[],inr={};rv.forEach(function(x){inr[x[0]]=1});ids.forEach(function(i){inr[i]=1});
+      var due=dueList().filter(function(i){return !inr[i]});due.sort(function(a,b){return sn(a)[1]-sn(b)[1]});due=due.slice(0,10);
+      var pool=ids.concat(rv.map(function(x){return x[0]}),due);
+      qs=shuffle(rv.map(function(x){return qFor(x[0],pool,x[1],x[2])}).concat(due.map(function(i){return qFor(i,pool,mixedKind(i),sn(i)[2])})));
+      if(!qs.length)qs=shuffle(ids).slice(0,12).map(function(i){return qFor(i,ids,mixedKind(i),1)})}
+    else qs=shuffle(ids).map(function(i){return qFor(i,ids,r)});
+    body.innerHTML='<div class="small muted" style="margin:8px 0">'+esc(R[2])+'</div><div class="run"></div>';
+    var nextR=ROUNDS[ROUNDS.indexOf(R)+1];
+    runner(body.querySelector('.run'),qs,{pool:ids,done:function(p){var s=S.sc[l.id]=S.sc[l.id]||{};s[r]=Math.max(s[r]||0,p);save();st()},next:nextR?['Next round: '+nextR[1],function(){tab(nextR[0])}]:null})}
+  [].forEach.call(wrap.querySelectorAll('.labtabs button'),function(b){b.onclick=function(){tab(b.dataset.r)}});
+  st();tab('learn');return wrap;
+}
+function linksRow(l){var pre=(l.pre||[]).filter(function(p){return BYID[p]}),nx=(LEADS[l.id]||[]).filter(function(p){return BYID[p]});if(!pre.length&&!nx.length)return '';
+  return '<div class="links small">'+(pre.length?'<div><span class="muted">Builds on:</span> '+pre.map(function(p){return '<a href="#lesson/'+p+'">'+(S.done[p]?'✓ ':'')+esc(BYID[p].title)+'</a>'}).join(' · ')+'</div>':'')+(nx.length?'<div><span class="muted">Leads to:</span> '+nx.map(function(p){return '<a href="#lesson/'+p+'">'+esc(BYID[p].title)+'</a>'}).join(' · ')+'</div>':'')+'</div>'}
+/* review and unit tests */
+function reviewView(){setTitle('Review');var due=dueList();var m=$('main');
+  if(!due.length){m.innerHTML='<div class="card"><b>Nothing is due today.</b><div class="small muted">Meanings come back for review 1, 3, 7, 16 and 35 days after you get them right. Finish a lesson\'s Word Lab to add more.</div><div class="row"><a class="btn" href="#home">Home</a></div></div>';return}
+  due.sort(function(a,b){return sn(a)[1]-sn(b)[1]});var set=shuffle(due.slice(0,30));
+  m.innerHTML='<div class="card"><b>Review · '+due.length+' meanings due</b><div class="small muted">This session has '+set.length+'. Question types get harder as a meaning gets stronger.</div><div class="run"></div></div>';
+  runner(m.querySelector('.run'),set.map(function(i){return qFor(i,due,mixedKind(i))}),{pool:due,next:['Back home',function(){go('home')}]})}
+function unitOf(si,ui){var st=C.stages[si];return st&&st.units[ui]}
+function testView(si,ui){var u=unitOf(+si,+ui);if(!u){homeView();return}var key=si+'.'+ui;setTitle('Unit test');
+  var ids=[];u.lessons.forEach(function(l){ids=ids.concat(l.lab||[])});
+  var qb=[];u.lessons.forEach(function(l){l.blocks.forEach(function(b){if(b.t==='q')qb.push(b)})});
+  var qs=shuffle(ids).slice(0,18).map(function(i,k){return qFor(i,ids,['m','w','s'][k%3])});
+  shuffle(qb).slice(0,Math.max(0,25-qs.length)).forEach(function(b){var o=b.opts.map(function(x){return x.text}),a=b.opts.find(function(x){return x.ok}).text;qs.push({sid:-1,k:'Check',p:'<div>'+md(b.q)+'</div>',opts:shuffle(o),ans:a,after:b.why?md(b.why):''})});
+  qs=shuffle(qs);
+  var m=$('main');m.innerHTML='<div class="card"><div class="small muted">'+esc(C.stages[si].title)+'</div><b>Unit test · '+esc(u.title)+'</b><div class="small muted">'+qs.length+' questions on the meanings and patterns from this unit. Your best score is saved'+(S.test[key]!=null?' (best so far: '+S.test[key]+'%)':'')+'.</div><div class="run"></div></div>';
+  runner(m.querySelector('.run'),qs,{pool:ids,done:function(p){S.test[key]=Math.max(S.test[key]||0,p);save()},next:['Back to '+C.stages[si].title,function(){go('stage/'+C.stages[si].id)}]})}
+function dashboard(){var tot=SEN.length;if(!tot)return '';var ln=0,ms=0;for(var k in S.sn){if(!SEN[+k])continue;if(S.sn[k][0]>=1)ln++;if(S.sn[k][0]>=3)ms++}
+  var due=dueList().length,sc=LESSONS.map(function(l){return lessonScore(l.id)}).filter(function(x){return x!=null}),av=sc.length?Math.round(sc.reduce(function(a,b){return a+b},0)/sc.length):null;
+  var tk=Object.keys(S.test),ta=tk.length?Math.round(tk.reduce(function(a,k){return a+S.test[k]},0)/tk.length):null,acc=S.stat.t?Math.round(S.stat.r/S.stat.t*100):null;
+  var words=Object.keys(BYW).length;
+  return '<div class="card dash"><b>Your progress</b><div class="stats">'+
+  '<div><span class="n">'+ms.toLocaleString()+'</span><span class="l">meanings mastered</span></div><div><span class="n">'+ln.toLocaleString()+'</span><span class="l">meanings learned</span></div><div><span class="n">'+(av==null?'–':av+'%')+'</span><span class="l">average lesson score</span></div><div><span class="n">'+(acc==null?'–':acc+'%')+'</span><span class="l">answers right</span></div><div><span class="n">'+(ta==null?'–':ta+'%')+'</span><span class="l">unit tests ('+tk.length+')</span></div><div><span class="n">'+due+'</span><span class="l">due for review</span></div></div>'+
+  '<div class="small muted">Mastered meanings: '+ms+' of '+tot.toLocaleString()+' (all everyday meanings of '+words.toLocaleString()+' words)</div><div class="bar"><i style="width:'+(ms/tot*100)+'%"></i></div>'+
+  '<div class="row">'+(due?'<button class="btn primary" onclick="location.hash=\'review\'">Review '+due+' now</button>':'')+'</div></div>'}
+/* frequency lists (JC 12-18): words by frequency with POS filter; all meanings ranked by estimated frequency */
+var WF=C.wf||[],WP=C.wpos||[],POSF=[['all','All'],['noun','Nouns'],['verb','Verbs'],['adjective','Adjectives'],['adverb','Adverbs'],['other','Other']];
+var MAIN4={noun:1,verb:1,adjective:1,adverb:1};
+function posOk(list,p){if(p==='all')return true;if(p==='other')return list.some(function(x){return !MAIN4[x]});return list.indexOf(p)>=0}
+var SRANK=null;function senseRank(){if(!SRANK){var o=SEN.map(function(s,i){return i}).sort(function(a,b){return SEN[b][7]-SEN[a][7]});SRANK={};o.forEach(function(i,k){SRANK[i]=k+1});SRANK.order=o}return SRANK}
+function fmtPM(x){return x>=100?Math.round(x).toLocaleString():x>=1?x.toFixed(1):x.toFixed(2)}
+function vocabModes(cur){return '<div class="seg vmodes">'+[['vocab','Levels'],['freq','Words by frequency'],['mean','Meanings by frequency']].map(function(m){return '<button data-vm="'+m[0]+'" class="'+(m[0]===cur?'act':'')+'">'+m[1]+'</button>'}).join('')+'</div>'}
+function bindModes(){[].forEach.call(document.querySelectorAll('.vmodes button'),function(b){b.onclick=function(){go(b.dataset.vm==='vocab'?'vocab':b.dataset.vm+'/all')}})}
+function posSeg(cur,base){return '<div class="seg possel">'+POSF.map(function(p){return '<button data-p="'+p[0]+'" class="'+(p[0]===cur?'act':'')+'">'+p[1]+'</button>'}).join('')+'</div>'}
+function listPager(box,items,row,step){var n=0;function more(){var h=items.slice(n,n+step).map(row).join('');n+=step;var b=box.querySelector('.more');if(b)b.remove();box.insertAdjacentHTML('beforeend',h+(n<items.length?'<button class="btn more" style="margin:10px">Show more ('+(items.length-n).toLocaleString()+' left)</button>':''));var mb=box.querySelector('.more');if(mb)mb.onclick=more}box.innerHTML='';more()}
+function freqView(p){p=p||'all';setTitle('Words by frequency');
+  function fq(i){var w=V[i][0],ss=BYW[w];if(p==='all'||!ss)return WF[i]||0;return ss.filter(function(k){return posOk([SEN[k][1]],p)}).reduce(function(a,k){return a+SEN[k][7]},0)}
+  var FQ={};var idx=V.map(function(e,i){return i}).filter(function(i){return posOk(WP[i]||[V[i][2]],p)});idx.forEach(function(i){FQ[i]=fq(i)});idx.sort(function(a,b){return FQ[b]-FQ[a]});
+  var h=vocabModes('freq')+'<div class="card"><b>'+idx.length.toLocaleString()+' '+(p==='all'?'words':POSF.find(function(x){return x[0]===p})[1].toLowerCase())+', most frequent first</b>'+withZh('<div class="small muted">Frequency is how many times the word appears per million words of everyday English, counting all its forms (take, takes, took, taken, taking). A word with two parts of speech, like <i>change</i>, appears under both, ranked by how often it is used as that part of speech.</div>','频率是这个词在每一百万词的日常英语里出现的次数，同一个词的各种形式（take、takes、took、taken、taking）合并计算。有两种词性的词（比如 change）在两个词性下都会出现，并按它作该词性使用的频率排名。')+posSeg(p)+'</div><input class="search" id="fs" placeholder="Find a word in this list…"><div class="card" style="padding:0" id="fl"></div>';
+  $('main').innerHTML=h;bindModes();
+  [].forEach.call(document.querySelectorAll('.possel button'),function(b){b.onclick=function(){go('freq/'+b.dataset.p)}});
+  var pos={};idx.forEach(function(i,k){pos[i]=k+1});
+  function row(i){var e=V[i];return '<div class="word'+(S.known[e[0]]?' known':'')+'" data-w="'+e[1]+'"><span class="fr">'+pos[i]+'</span><button class="spk" data-say="'+esc(e[0])+'">🔊</button><span class="w">'+esc(e[0])+'</span><span class="d">'+esc((WP[i]||[e[2]]).join(', '))+' · <b>'+fmtPM(FQ[i])+'</b> per million'+(p!=='all'&&BYW[e[0]]&&(WP[i]||[]).length>1?' as '+esc(p==='other'?'other':p):'')+' · '+esc(e[3]||'')+'</span></div>'}
+  var fl=$('#fl');listPager(fl,idx,row,300);
+  $('#fs').oninput=function(){var q=this.value.trim().toLowerCase();listPager(fl,q?idx.filter(function(i){return V[i][0].toLowerCase().indexOf(q)===0}):idx,row,300)};
+  fl.onclick=function(e){if(e.target.closest('.spk')||e.target.closest('.more'))return;var r=e.target.closest('.word');if(r&&r.dataset.w)wordModal(V[+r.dataset.w-1])};
+}
+function meanView(p){p=p||'all';setTitle('Meanings by frequency');var R=senseRank();
+  var idx=R.order.filter(function(i){return posOk([SEN[i][1]],p)});
+  var h=vocabModes('mean')+'<div class="card"><b>'+idx.length.toLocaleString()+' meanings, most frequent first</b>'+withZh('<div class="small muted">Each line is one meaning of one word, ranked on its own. The first meaning of a word can be near the top while its other meanings are far down. The number is an estimate: the word\'s frequency times the share of its uses that have this meaning. Tiers show how often the course practises it: <b>A</b> 8 times or more, <b>B</b> 6, <b>C</b> 3.</div>','每一行是一个词的一个义项，单独排名。一个词的第一个意思可能排在很前面，其他意思排得很后。数字是估算值：词频乘以这个意思在该词用法里的占比。等级表示课程练习它的次数：A 至少 8 次，B 6 次，C 3 次。')+posSeg(p)+'</div><input class="search" id="ms" placeholder="Find a word…"><div class="card" style="padding:0 12px" id="ml"></div>';
+  $('main').innerHTML=h;bindModes();
+  [].forEach.call(document.querySelectorAll('.possel button'),function(b){b.onclick=function(){go('mean/'+b.dataset.p)}});
+  function row(i){var s=SEN[i],w=sw(i);return '<div class="mrow"><span class="fr">'+R[i]+'</span><div style="flex:1"><button class="spk" data-say="'+esc(w)+'">🔊</button> <b>'+esc(w)+'</b> <span class="tag">'+esc(s[1])+'</span> <span class="tag">'+(BYW[w].length>1?'meaning '+(BYW[w].indexOf(i)+1)+' of '+BYW[w].length:'one meaning')+'</span> <span class="tag tier'+s[6]+'">'+s[6]+'</span><div>'+md(s[3])+' <span class="small muted">· about '+fmtPM(s[7])+' per million</span></div><div class="small"><i>'+hl(s[4][0][0],s[4][0][1]||w)+'</i>'+(SL[i]&&BYID[SL[i]]?' · <a href="#lesson/'+SL[i]+'">'+esc(BYID[SL[i]].title)+'</a>':'')+'</div></div></div>'}
+  var ml=$('#ml');listPager(ml,idx,row,200);
+  $('#ms').oninput=function(){var q=this.value.trim().toLowerCase();listPager(ml,q?idx.filter(function(i){return sw(i).toLowerCase().indexOf(q)===0}):idx,row,200)};
+}
+
 /* ---------- search & settings ---------- */
 function searchView(){
   setTitle('Find a lesson');

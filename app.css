@@ -185,3 +185,31 @@ svg.scene{width:100%;max-width:420px;display:block;margin:0 auto}
 .actprog .bar{display:inline-block;width:120px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .actprog .bar i{display:block;height:100%;background:var(--good)}
 .scene .ghost{fill:none;stroke:#e11d48;stroke-width:2;stroke-dasharray:4 3}
+/* word lab */
+.lab{margin-top:22px;border:2px solid color-mix(in srgb,var(--accent) 35%,var(--line))}
+.lab .kind,.msenses .kind,.qhead .kind{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);font-weight:700}
+.labtabs button .rs{font-size:11px;opacity:.85}
+.sense{border-top:1px solid var(--line);padding:10px 0}
+.sense .sh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sense .w{font-size:17px}
+.sense .ex{margin-top:2px;color:var(--ink)}
+.sense .dots{margin-left:auto;display:inline-flex;gap:3px}
+.sense .dots i{width:8px;height:8px;border-radius:50%;border:1px solid var(--muted);display:inline-block}
+.sense .dots i.on{background:var(--good);border-color:var(--good)}
+.sense.mastered .w{color:var(--good)}
+b.hw{color:var(--accent);background:var(--soft);border-radius:4px;padding:0 2px}
+.gap{font-weight:700;color:var(--accent);letter-spacing:.04em}
+.qhead{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.qp{margin:10px 0}.qp .big{font-size:19px;margin:6px 0}.ex.big{font-size:19px}
+.result{text-align:center;padding:10px 0}.result .sense{text-align:left}
+.score{font-size:44px;font-weight:800}.score.good{color:var(--good)}.score.mid{color:var(--warn)}.score.low{color:var(--bad)}
+.dash .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.dash .stats div{background:var(--bg);border-radius:10px;padding:8px;text-align:center}
+.dash .n{display:block;font-size:22px;font-weight:800}.dash .l{font-size:12px;color:var(--muted)}
+.lesson-row .sc{font-size:12px;color:var(--accent2);font-weight:700;margin-left:6px}
+.links{margin:6px 0;line-height:1.7}.links a{margin-right:2px}
+.msenses{margin-top:12px;text-align:left}
+.word .fr,.mrow .fr{min-width:44px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mrow{display:flex;gap:8px;border-top:1px solid var(--line);padding:9px 0}
+.tag.tierA{color:var(--bad);border-color:var(--bad)}.tag.tierB{color:var(--warn);border-color:var(--warn)}.tag.tierC{color:var(--good);border-color:var(--good)}
+.vmodes button{font-weight:600}

@@ -390,7 +390,7 @@ function meanView(p){p=p||'all';setTitle('Meanings by frequency');var R=senseRan
 
 /* ---------- question notes ---------- */
 if(!Array.isArray(S.notes))S.notes=[];
-var PREV_CTX=null;
+var PREV_CTX=null,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function noteTxt(n){var c=n.cloneNode(true);[].forEach.call(c.querySelectorAll('.zh,button,.nrow,input,textarea,select,.qopts'),function(x){x.remove()});var tw=document.createTreeWalker(c,4),a=[],t;while((t=tw.nextNode()))a.push(t.nodeValue);return a.join(' ').replace(/\s+/g,' ').replace(/ ([.,!?;:])/g,'$1').trim()}
 function clip(s,n){s=String(s||'');return s.length>n?s.slice(0,n-1)+'…':s}
 function selIn(node){try{var s=window.getSelection();if(!s||s.isCollapsed)return '';var r=s.getRangeAt(0);if(node&&!node.contains(r.commonAncestorContainer))return '';return s.toString().replace(/\s+/g,' ').trim()}catch(e){return ''}}
@@ -408,12 +408,19 @@ function noteEditor(ctx,done){
   var ov=el('<div class="nov"><div class="card nsheet"><div class="kind">Write down your question</div><div class="small muted">'+esc(ctx.where)+'</div>'+(ctx.snip?'<blockquote class="nsnip">'+esc(ctx.snip)+'</blockquote>':'')+
     (old.length?'<div class="small muted" style="margin-top:6px">Your earlier questions here:</div>'+old.map(function(n){return '<div class="nold">'+(n.done?'✓ ':'')+esc(n.q)+'</div>'}).join(''):'')+
     '<textarea id="nq" rows="5" placeholder="Anything you wonder about: another angle, a doubt, an example you want checked. Chinese or English is fine."></textarea>'+
-    '<div class="row"><button class="btn primary" id="nsave">Save question</button><button class="btn" id="ncl">Cancel</button><a class="btn small" href="#notes" id="nall">All my questions</a></div></div></div>');
+    (SR?'<div class="row nmic"><button class="btn small" data-lang="zh-CN" type="button">🎤 中文</button><button class="btn small" data-lang="en-US" type="button">🎤 English</button><span class="small muted" id="nmst"></span></div>':'')+'<div class="row"><button class="btn primary" id="nsave">Save question</button><button class="btn" id="ncl">Cancel</button><a class="btn small" href="#notes" id="nall">All my questions</a></div></div></div>');
   document.body.appendChild(ov);var ta=ov.querySelector('#nq');setTimeout(function(){ta.focus()},50);
-  function close(){ov.remove()}
+  var rec=null;function stopRec(){if(rec){try{rec.stop()}catch(e){}rec=null}[].forEach.call(ov.querySelectorAll('.nmic button'),function(b){b.classList.remove('primary')});var st=ov.querySelector('#nmst');if(st)st.textContent=''}
+  [].forEach.call(ov.querySelectorAll('.nmic button'),function(b){b.onclick=function(){var on=b.classList.contains('primary');stopRec();if(on)return;
+    try{rec=new SR();rec.lang=b.dataset.lang;rec.continuous=true;rec.interimResults=true;var base=ta.value;
+      rec.onresult=function(ev){var fin='',tmp='';for(var i=0;i<ev.results.length;i++){if(ev.results[i].isFinal)fin+=ev.results[i][0].transcript;else tmp+=ev.results[i][0].transcript}ta.value=base+(base&&!/\s$/.test(base)?' ':'')+fin+tmp};
+      rec.onerror=function(ev){var st=ov.querySelector('#nmst');stopRec();if(st)st.textContent=ev.error==='not-allowed'?'Microphone not allowed. You can still use the keyboard mic.':'Voice input stopped.'};
+      rec.onend=function(){if(rec)stopRec()};
+      rec.start();b.classList.add('primary');ov.querySelector('#nmst').textContent='Listening… tap again to stop'}catch(e){ov.querySelector('#nmst').textContent='Voice input is not available here. Use the keyboard mic.'}}});
+  function close(){stopRec();ov.remove()}
   ov.onclick=function(e){if(e.target===ov)close()};
   ov.querySelector('#ncl').onclick=close;ov.querySelector('#nall').onclick=close;
-  ov.querySelector('#nsave').onclick=function(){var q=ta.value.trim();if(!q){ta.focus();return}
+  ov.querySelector('#nsave').onclick=function(){stopRec();var q=ta.value.trim();if(!q){ta.focus();return}
     S.notes.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),key:ctx.key,route:ctx.route,where:ctx.where,snip:ctx.snip||'',q:q,a:'',done:false});save();badge();close();toast('Question saved. Find it under Notes.');if(done)done()};
 }
 function toast(m){var t=el('<div class="toast">'+esc(m)+'</div>');document.body.appendChild(t);setTimeout(function(){t.remove()},2200)}

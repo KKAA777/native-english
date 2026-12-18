@@ -4,7 +4,7 @@ var C=window.COURSE, V=window.VOCAB;
 var $=function(s,r){return (r||document).querySelector(s)};
 var KEY='nativeEnglish.v1';
 var S=load();
-function load(){try{return Object.assign({done:{},known:{},box:{},writing:{},allzh:false,last:null,voice:'',rate:0.95,level:0,sn:{},sc:{},test:{},stat:{r:0,t:0}},JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return {done:{},known:{},box:{},writing:{},allzh:false,last:null,voice:'',rate:0.95,level:0,sn:{},sc:{},test:{},stat:{r:0,t:0}}}}
+function load(){try{return Object.assign({done:{},known:{},box:{},writing:{},allzh:false,last:null,voice:'',rate:0.95,level:0,sn:{},sc:{},test:{},stat:{r:0,t:0},notes:[]},JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return {done:{},known:{},box:{},writing:{},allzh:false,last:null,voice:'',rate:0.95,level:0,sn:{},sc:{},test:{},stat:{r:0,t:0}}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function md(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/`(.+?)`/g,'<code>$1</code>')}
@@ -52,11 +52,13 @@ function route(){
   else if(p[0]==='freq')freqView(p[1]);
   else if(p[0]==='mean')meanView(p[1]);
   else if(p[0]==='test')testView(p[1],p[2]);
+  else if(p[0]==='notes')notesView(p[1]);
   else homeView();
-  applyZh();
+  if(p[0]!=='notes'&&p[0]!=='lesson')PREV_CTX={key:'page_'+h,route:h,where:$('#ttl').textContent};
+  applyZh();badge();
 }
 function setTitle(t){$('#ttl').textContent=t}
-function setTab(t){var map={home:'home',review:'home',test:'home',freq:'vocab',mean:'vocab',stage:'home',lesson:'home',vocab:'vocab',cards:'vocab',vquiz:'vocab',search:'search',settings:'settings'};[].forEach.call(document.querySelectorAll('.tabbar button'),function(b){b.classList.toggle('act',b.dataset.go===map[t])})}
+function setTab(t){var map={home:'home',review:'home',test:'home',freq:'vocab',mean:'vocab',stage:'home',lesson:'home',vocab:'vocab',cards:'vocab',vquiz:'vocab',search:'search',settings:'settings',notes:'notes'};[].forEach.call(document.querySelectorAll('.tabbar button'),function(b){b.classList.toggle('act',b.dataset.go===map[t])})}
 
 /* ---------- views ---------- */
 function stageStats(st){var n=0,d=0;st.units.forEach(function(u){u.lessons.forEach(function(l){n++;if(S.done[l.id])d++})});return {n:n,d:d}}
@@ -91,8 +93,9 @@ function lessonView(id){
   var prev=LESSONS[l.idx-1],next=LESSONS[l.idx+1];
   h+='<div class="navbtns">'+(prev?'<button class="btn" id="prev">← '+esc(prev.title)+'</button>':'<span></span>')+(next?'<button class="btn" id="next">'+esc(next.title)+' →</button>':'')+'</div></div>';
   $('main').innerHTML=h;
-  var box=$('#blks'),tot=0;l.blocks.forEach(function(b,i){var n=render(b,id+'_'+i);if(n){box.appendChild(n);if(/\bprac\b/.test(n.className)&&b.t!=='say'&&b.t!=='w')tot++}});
-  if(l.lab&&l.lab.length)box.parentNode.insertBefore(labSection(l),box.nextSibling);
+  var box=$('#blks'),tot=0;l.blocks.forEach(function(b,i){var n=render(b,id+'_'+i);if(n){box.appendChild(n);box.appendChild(nrow(n,{key:id+'_'+i,route:'lesson/'+id,where:l.title+' · part '+(i+1)}));if(/\bprac\b/.test(n.className)&&b.t!=='say'&&b.t!=='w')tot++}});
+  if(l.lab&&l.lab.length){var ls=labSection(l);box.parentNode.insertBefore(ls,box.nextSibling);ls.parentNode.insertBefore(nrow(ls,{key:id+'_lab',route:'lesson/'+id,where:l.title+' · Word Lab',snip:''}),ls.nextSibling)}
+  PREV_CTX={key:id+'_gen',route:'lesson/'+id,where:l.title};
   var prog=el('<div class="actprog small muted"></div>'),got=0;box.parentNode.insertBefore(prog,box);
   function sp(){prog.innerHTML=tot?'<span class="bar"><i style="width:'+Math.round(got/tot*100)+'%"></i></span> '+got+' of '+tot+' activities done':'';if(tot&&got===tot)prog.innerHTML+=' ✓'}sp();
   box.addEventListener('act',function(){got=Math.min(tot,got+1);sp()});
@@ -209,6 +212,7 @@ function wordModal(e){
   document.body.appendChild(ov);applyZh();
   ov.onclick=function(ev){if(ev.target===ov||ev.target.closest('a'))ov.remove()};
   ov.querySelector('#cl').onclick=function(){ov.remove()};
+  var wn=nrow(null,{key:'word_'+e[0],route:'vocab',where:'Word: '+e[0],snip:e[4]||''});ov.querySelector('.flash').appendChild(wn);
   ov.querySelector('#kn').onclick=function(){if(S.known[e[0]])delete S.known[e[0]];else S.known[e[0]]=1;save();this.textContent=S.known[e[0]]?'✓ Known':'Mark as known';var r=document.querySelector('.word[data-w="'+e[1]+'"]');if(r)r.classList.toggle('known',!!S.known[e[0]])};
 }
 function cardsView(lv){
@@ -382,6 +386,68 @@ function meanView(p){p=p||'all';setTitle('Meanings by frequency');var R=senseRan
   function row(i){var s=SEN[i],w=sw(i);return '<div class="mrow"><span class="fr">'+R[i]+'</span><div style="flex:1"><button class="spk" data-say="'+esc(w)+'">🔊</button> <b>'+esc(w)+'</b> <span class="tag">'+esc(s[1])+'</span> <span class="tag">'+(BYW[w].length>1?'meaning '+(BYW[w].indexOf(i)+1)+' of '+BYW[w].length:'one meaning')+'</span> <span class="tag tier'+s[6]+'">'+s[6]+'</span><div>'+md(s[3])+' <span class="small muted">· about '+fmtPM(s[7])+' per million</span></div><div class="small"><i>'+hl(s[4][0][0],s[4][0][1]||w)+'</i>'+(SL[i]&&BYID[SL[i]]?' · <a href="#lesson/'+SL[i]+'">'+esc(BYID[SL[i]].title)+'</a>':'')+'</div></div></div>'}
   var ml=$('#ml');listPager(ml,idx,row,200);
   $('#ms').oninput=function(){var q=this.value.trim().toLowerCase();listPager(ml,q?idx.filter(function(i){return sw(i).toLowerCase().indexOf(q)===0}):idx,row,200)};
+}
+
+/* ---------- question notes ---------- */
+if(!Array.isArray(S.notes))S.notes=[];
+var PREV_CTX=null;
+function noteTxt(n){var c=n.cloneNode(true);[].forEach.call(c.querySelectorAll('.zh,button,.nrow,input,textarea,select,.qopts'),function(x){x.remove()});var tw=document.createTreeWalker(c,4),a=[],t;while((t=tw.nextNode()))a.push(t.nodeValue);return a.join(' ').replace(/\s+/g,' ').replace(/ ([.,!?;:])/g,'$1').trim()}
+function clip(s,n){s=String(s||'');return s.length>n?s.slice(0,n-1)+'…':s}
+function selIn(node){try{var s=window.getSelection();if(!s||s.isCollapsed)return '';var r=s.getRangeAt(0);if(node&&!node.contains(r.commonAncestorContainer))return '';return s.toString().replace(/\s+/g,' ').trim()}catch(e){return ''}}
+function notesFor(key){return S.notes.filter(function(n){return n.key===key})}
+function openCount(){return S.notes.filter(function(n){return !n.done}).length}
+function badge(){var b=document.querySelector('.tabbar [data-go="notes"] .nb');if(!b)return;var c=openCount();b.textContent=c||'';b.style.display=c?'':'none'}
+function fmtD(t){var d=new Date(t);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function nrow(node,ctx){
+  var r=el('<div class="nrow"><button class="nbtn" type="button" title="Write down a question about this part">✎ Question'+(notesFor(ctx.key).length?' · '+notesFor(ctx.key).length:'')+'</button></div>');
+  r.firstChild.onclick=function(){var c=Object.assign({},ctx);c.snip=selIn(node)||c.snip||(node?clip(noteTxt(node),220):'');noteEditor(c,function(){r.firstChild.textContent='✎ Question · '+notesFor(ctx.key).length})};
+  return r;
+}
+function noteEditor(ctx,done){
+  var old=notesFor(ctx.key);
+  var ov=el('<div class="nov"><div class="card nsheet"><div class="kind">Write down your question</div><div class="small muted">'+esc(ctx.where)+'</div>'+(ctx.snip?'<blockquote class="nsnip">'+esc(ctx.snip)+'</blockquote>':'')+
+    (old.length?'<div class="small muted" style="margin-top:6px">Your earlier questions here:</div>'+old.map(function(n){return '<div class="nold">'+(n.done?'✓ ':'')+esc(n.q)+'</div>'}).join(''):'')+
+    '<textarea id="nq" rows="5" placeholder="Anything you wonder about: another angle, a doubt, an example you want checked. Chinese or English is fine."></textarea>'+
+    '<div class="row"><button class="btn primary" id="nsave">Save question</button><button class="btn" id="ncl">Cancel</button><a class="btn small" href="#notes" id="nall">All my questions</a></div></div></div>');
+  document.body.appendChild(ov);var ta=ov.querySelector('#nq');setTimeout(function(){ta.focus()},50);
+  function close(){ov.remove()}
+  ov.onclick=function(e){if(e.target===ov)close()};
+  ov.querySelector('#ncl').onclick=close;ov.querySelector('#nall').onclick=close;
+  ov.querySelector('#nsave').onclick=function(){var q=ta.value.trim();if(!q){ta.focus();return}
+    S.notes.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),key:ctx.key,route:ctx.route,where:ctx.where,snip:ctx.snip||'',q:q,a:'',done:false});save();badge();close();toast('Question saved. Find it under Notes.');if(done)done()};
+}
+function toast(m){var t=el('<div class="toast">'+esc(m)+'</div>');document.body.appendChild(t);setTimeout(function(){t.remove()},2200)}
+function notesText(list){
+  var h='Native English · my questions ('+list.length+')\n';
+  list.forEach(function(n,i){h+='\n'+(i+1)+'. ['+n.where+'] '+fmtD(n.t)+(n.done?' · solved':'')+'\n';if(n.snip)h+='   Text: "'+n.snip+'"\n';h+='   Q: '+n.q.replace(/\n/g,'\n      ')+'\n';if(n.a)h+='   A: '+n.a.replace(/\n/g,'\n      ')+'\n'});
+  return h;
+}
+function copyText(s){if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(s).then(function(){return true},function(){return fb()});return Promise.resolve(fb());
+  function fb(){var t=document.createElement('textarea');t.value=s;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}t.remove();return ok}}
+function notesView(f){
+  setTitle('My questions');f=f||'open';
+  var all=S.notes,list=all.filter(function(n){return f==='all'?true:f==='done'?n.done:!n.done});
+  var m=$('main');
+  var h='<div class="card"><h1 style="margin:0 0 4px;font-size:22px">My questions</h1><div class="small muted">Tap ✎ Question under any part of a lesson, in the Word Lab or on a word, and the place and the sentence are saved with your question. Everything stays on this device. To ask me, use Share or Copy and send the text.</div>'+
+    '<div class="seg" style="margin-top:10px"><button data-f="open" class="'+(f==='open'?'act':'')+'">Open · '+all.filter(function(n){return !n.done}).length+'</button><button data-f="done" class="'+(f==='done'?'act':'')+'">Solved · '+all.filter(function(n){return n.done}).length+'</button><button data-f="all" class="'+(f==='all'?'act':'')+'">All · '+all.length+'</button></div>'+
+    '<div class="row"><button class="btn primary" id="nnew">+ New question</button><button class="btn" id="nshare"'+(list.length?'':' disabled')+'>Share</button><button class="btn" id="ncopy"'+(list.length?'':' disabled')+'>Copy</button><button class="btn" id="ndl"'+(list.length?'':' disabled')+'>Save as file</button></div></div>';
+  if(!list.length)h+='<div class="card muted">'+(all.length?'Nothing here.':'No questions yet. When something in a lesson makes you wonder, tap ✎ Question under that part.')+'</div>';
+  list.forEach(function(n){h+='<div class="card nitem'+(n.done?' done':'')+'" data-id="'+n.id+'"><div class="small muted">'+fmtD(n.t)+' · '+(n.route?'<a href="#'+esc(n.route)+'">'+esc(n.where)+'</a>':esc(n.where))+'</div>'+(n.snip?'<blockquote class="nsnip">'+esc(n.snip)+'</blockquote>':'')+'<div class="nq">'+esc(n.q).replace(/\n/g,'<br>')+'</div>'+
+    '<textarea class="na" rows="2" placeholder="Answer or what you found out (optional)">'+esc(n.a||'')+'</textarea>'+
+    '<div class="row"><button class="btn small nd">'+(n.done?'↺ Reopen':'✓ Mark solved')+'</button><button class="btn small ne">Edit question</button><button class="btn small nx">Delete</button></div></div>'});
+  m.innerHTML=h;
+  [].forEach.call(m.querySelectorAll('.seg button'),function(b){b.onclick=function(){go('notes/'+b.dataset.f)}});
+  $('#nnew').onclick=function(){var c=PREV_CTX||{key:'general',route:'',where:'General'};noteEditor({key:c.key,route:c.route,where:c.where,snip:''},function(){notesView(f)})};
+  var txt=function(){return notesText(list)};
+  $('#nshare').onclick=function(){var s=txt();if(navigator.share)navigator.share({title:'My English questions',text:s}).catch(function(){});else copyText(s).then(function(ok){toast(ok?'Copied. Paste it anywhere to send.':'Copy failed. Use Save as file.')})};
+  $('#ncopy').onclick=function(){copyText(txt()).then(function(ok){toast(ok?'Copied. Paste it anywhere to send.':'Copy failed. Use Save as file.')})};
+  $('#ndl').onclick=function(){var b=new Blob([txt()],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='english-questions-'+fmtD(Date.now())+'.txt';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)};
+  [].forEach.call(m.querySelectorAll('.nitem'),function(c){var n=S.notes.find(function(x){return x.id===c.dataset.id});
+    c.querySelector('.na').onchange=function(){n.a=this.value.trim();save()};
+    c.querySelector('.nd').onclick=function(){n.done=!n.done;save();badge();notesView(f)};
+    c.querySelector('.ne').onclick=function(){var q=prompt('Edit your question',n.q);if(q!=null&&q.trim()){n.q=q.trim();save();notesView(f)}};
+    c.querySelector('.nx').onclick=function(){if(confirm('Delete this question?')){S.notes=S.notes.filter(function(x){return x!==n});save();badge();notesView(f)}};
+  });
 }
 
 /* ---------- search & settings ---------- */

@@ -213,3 +213,17 @@ b.hw{color:var(--accent);background:var(--soft);border-radius:4px;padding:0 2px}
 .mrow{display:flex;gap:8px;border-top:1px solid var(--line);padding:9px 0}
 .tag.tierA{color:var(--bad);border-color:var(--bad)}.tag.tierB{color:var(--warn);border-color:var(--warn)}.tag.tierC{color:var(--good);border-color:var(--good)}
 .vmodes button{font-weight:600}
+/* question notes */
+.tabbar button{position:relative;min-width:56px}
+.tabbar .nb{position:absolute;top:0;right:8px;background:#ef4444;color:#fff;border-radius:9px;font-size:10px;line-height:16px;min-width:16px;padding:0 4px;text-align:center}
+.nrow{display:flex;justify-content:flex-end;margin:-6px 0 10px}
+.nbtn{border:0;background:none;color:var(--muted);font-size:12px;padding:4px 6px;cursor:pointer;border-radius:8px}
+.nbtn:hover,.nbtn:active{background:var(--soft);color:var(--accent)}
+.nov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.nsheet{width:100%;max-width:620px;margin:0;border-radius:18px 18px 0 0;padding-bottom:calc(env(safe-area-inset-bottom) + 20px);max-height:88vh;overflow:auto}
+.nsheet textarea,.nitem textarea{width:100%;box-sizing:border-box;margin-top:10px;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit}
+.nsnip{margin:8px 0 0;padding:6px 10px;border-left:3px solid var(--accent);background:var(--soft);border-radius:0 8px 8px 0;font-size:14px;color:var(--muted)}
+.nold{font-size:13px;margin:4px 0;padding:4px 8px;background:var(--soft);border-radius:8px}
+.nq{margin-top:8px;font-size:16px;white-space:normal}
+.nitem.done .nq{color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 80px);transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:20px;font-size:14px;z-index:70}

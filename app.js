@@ -328,13 +328,13 @@ function labSection(l){
   function tab(r){[].forEach.call(wrap.querySelectorAll('.labtabs button'),function(b){b.classList.toggle('act',b.dataset.r===r)});
     if(r==='learn'){body.innerHTML='<div class="small muted" style="margin:8px 0">Read the meaning, say the example aloud, then press a round above.</div>'+ids.map(function(i){return senseRow(i,false)}).join('');applyZh();return}
     var R=ROUNDS.find(function(x){return x[0]===r}),qs;
-    if(r==='v'){var rv=l.rev||[],inr={};rv.forEach(function(x){inr[x[0]]=1});ids.forEach(function(i){inr[i]=1});
+    var setInfo='';if(r==='v'){var rvAll=l.rev||[],inr={};rvAll.forEach(function(x){inr[x[0]]=1});ids.forEach(function(i){inr[i]=1});var RS=25;S.rp=S.rp||{};var off=S.rp[l.id]||0;if(off>=rvAll.length)off=0;var rv=rvAll.slice(off,off+RS);if(rvAll.length>RS){setInfo=' Set '+(Math.floor(off/RS)+1)+' of '+Math.ceil(rvAll.length/RS)+': each time you open this round you get the next set.';S.rp[l.id]=off+RS>=rvAll.length?0:off+RS;save()}
       var due=dueList().filter(function(i){return !inr[i]});due.sort(function(a,b){return sn(a)[1]-sn(b)[1]});due=due.slice(0,10);
       var pool=ids.concat(rv.map(function(x){return x[0]}),due);
       qs=shuffle(rv.map(function(x){return qFor(x[0],pool,x[1],x[2])}).concat(due.map(function(i){return qFor(i,pool,mixedKind(i),sn(i)[2])})));
       if(!qs.length)qs=shuffle(ids).slice(0,12).map(function(i){return qFor(i,ids,mixedKind(i),1)})}
     else qs=shuffle(ids).map(function(i){return qFor(i,ids,r)});
-    body.innerHTML='<div class="small muted" style="margin:8px 0">'+esc(R[2])+'</div><div class="run"></div>';
+    body.innerHTML='<div class="small muted" style="margin:8px 0">'+esc(R[2]+setInfo)+'</div><div class="run"></div>';
     var nextR=ROUNDS[ROUNDS.indexOf(R)+1];
     runner(body.querySelector('.run'),qs,{pool:ids,done:function(p){var s=S.sc[l.id]=S.sc[l.id]||{};s[r]=Math.max(s[r]||0,p);save();st()},next:nextR?['Next round: '+nextR[1],function(){tab(nextR[0])}]:null})}
   [].forEach.call(wrap.querySelectorAll('.labtabs button'),function(b){b.onclick=function(){tab(b.dataset.r)}});

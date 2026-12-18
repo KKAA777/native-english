@@ -6,7 +6,7 @@ var $=function(s,r){return (r||document).querySelector(s)};
 var KEY='nativeEnglish.v1';
 var S=load();
 function load(){try{return Object.assign({done:{},known:{},box:{},writing:{},allzh:false,last:null,voice:'',rate:0.95,level:0,sn:{},sc:{},test:{},stat:{r:0,t:0},notes:[]},JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return {done:{},known:{},box:{},writing:{},allzh:false,last:null,voice:'',rate:0.95,level:0,sn:{},sc:{},test:{},stat:{r:0,t:0}}}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(save.w)return;save.w=1;var d=document.createElement('div');d.className='upd';d.innerHTML='<span>Your progress could not be saved on this device (storage is full or blocked). Export a backup in Settings to keep it.<br><small>进度没能保存在这台设备上（存储已满或被禁止）。请到“设置”导出备份。</small></span><button class="btn sm">Settings</button><button class="btn sm">✕</button>';var bs=d.querySelectorAll('button');bs[0].onclick=function(){d.remove();location.hash='settings'};bs[1].onclick=function(){d.remove()};document.body.appendChild(d)}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function md(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/`(.+?)`/g,'<code>$1</code>')}
 function el(html){var d=document.createElement('div');d.innerHTML=html;return d.firstElementChild}
@@ -50,6 +50,8 @@ function route(){
   else if(p[0]==='settings')settingsView();
   else if(p[0]==='search')searchView();
   else if(p[0]==='review')reviewView();
+  else if(p[0]==='patterns')patternsView();
+  else if(p[0]==='pattern')patternView(p[1]);
   else if(p[0]==='freq')freqView(p[1]);
   else if(p[0]==='mean')meanView(p[1]);
   else if(p[0]==='test')testView(p[1],p[2]);
@@ -59,7 +61,7 @@ function route(){
   applyZh();badge();
 }
 function setTitle(t){$('#ttl').textContent=t}
-function setTab(t){var map={home:'home',review:'home',test:'home',freq:'vocab',mean:'vocab',stage:'home',lesson:'home',vocab:'vocab',cards:'vocab',vquiz:'vocab',search:'search',settings:'settings',notes:'notes'};[].forEach.call(document.querySelectorAll('.tabbar button'),function(b){b.classList.toggle('act',b.dataset.go===map[t])})}
+function setTab(t){var map={home:'home',review:'home',patterns:'home',pattern:'home',test:'home',freq:'vocab',mean:'vocab',stage:'home',lesson:'home',vocab:'vocab',cards:'vocab',vquiz:'vocab',search:'search',settings:'settings',notes:'notes'};[].forEach.call(document.querySelectorAll('.tabbar button'),function(b){b.classList.toggle('act',b.dataset.go===map[t])})}
 
 /* ---------- views ---------- */
 function stageStats(st){var n=0,d=0;st.units.forEach(function(u){u.lessons.forEach(function(l){n++;if(S.done[l.id])d++})});return {n:n,d:d}}
@@ -80,13 +82,15 @@ function homeView(){
 function stageView(id){
   var st=C.stages.find(function(s){return s.id===id})||C.stages[0];setTitle(st.title);
   var h='<div class="card"><div class="muted small">'+esc(st.age)+'</div><h1 style="margin:2px 0;font-size:24px">'+esc(st.title)+'</h1>'+withZh('<div>'+md(st.intro||st.blurb||'')+'</div>',st.introZh||st.zh)+'</div>';
-  st.units.forEach(function(u,ui){var si=C.stages.indexOf(st),hasT=u.lessons.some(function(l){return (l.lab&&l.lab.length)||l.blocks.some(function(b){return b.t==='q'})});h+='<div class="unit"><h2>'+esc(u.title)+' <span class="zh" style="display:inline;border:0;padding:0">'+''+'</span></h2>'+(u.zh?'<div class="zh">'+esc(u.zh)+'</div>':'')+(hasT?'<div class="row" style="margin:4px 0 8px"><a class="btn small" href="#test/'+si+'/'+ui+'">Unit test'+(S.test[si+'.'+ui]!=null?' · best '+S.test[si+'.'+ui]+'%':'')+'</a></div>':'');
+  st.units.forEach(function(u,ui){var si=C.stages.indexOf(st),hasT=u.lessons.some(function(l){return (l.lab&&l.lab.length)||l.hq||(l.blocks&&l.blocks.some(function(b){return b.t==='q'}))});h+='<div class="unit"><h2>'+esc(u.title)+' <span class="zh" style="display:inline;border:0;padding:0">'+''+'</span></h2>'+(u.zh?'<div class="zh">'+esc(u.zh)+'</div>':'')+(hasT?'<div class="row" style="margin:4px 0 8px"><a class="btn small" href="#test/'+si+'/'+ui+'">Unit test'+(S.test[si+'.'+ui]!=null?' · best '+S.test[si+'.'+ui]+'%':'')+'</a></div>':'');
     u.lessons.forEach(function(l){h+='<div class="lesson-row" data-l="'+l.id+'"><span class="n">'+(l.idx+1)+'</span><span class="t">'+esc(l.title)+(l.zt?'<div class="zh" style="margin:0">'+esc(l.zt)+'</div>':'')+'</span>'+(lessonScore(l.id)!=null?'<span class="sc">'+lessonScore(l.id)+'%</span>':'')+(S.done[l.id]?'<span class="ok">✓</span>':'')+'</div>'});h+='</div>'});
   $('main').innerHTML=h;
   [].forEach.call(document.querySelectorAll('.lesson-row'),function(r){r.onclick=function(){go('lesson/'+r.dataset.l)}});
 }
+function needBlocks(st,fn){if(st.units.every(function(u){return u.lessons.every(function(l){return l.blocks})}))return false;$('main').innerHTML='<div class="card muted">Opening the lessons…</div>';(window.NE_BLOCKS?window.NE_BLOCKS(st.id):Promise.resolve()).then(fn,function(){$('main').innerHTML='<div class="card">This part of the course could not be read. Reload the page.</div>'});return true}
 function lessonView(id){
   var l=BYID[id];if(!l){homeView();return}
+  if(needBlocks(l.stage,function(){if(location.hash.slice(1)==='lesson/'+id)lessonView(id)}))return;
   S.last=id;save();setTitle(l.stage.title);
   var h='<div class="lesson"><div class="muted small"><a href="#stage/'+l.stage.id+'">'+esc(l.stage.title)+'</a> · '+esc(l.unit.title)+'</div><h1>'+esc(l.title)+'</h1>'+(l.zt?'<div class="zh">'+esc(l.zt)+'</div>':'')+linksRow(l);
   if(l.goal)h+='<div class="goal">'+withZh('<b>Goal:</b> '+md(l.goal[0]),l.goal[1])+'</div>';
@@ -95,6 +99,7 @@ function lessonView(id){
   h+='<div class="navbtns">'+(prev?'<button class="btn" id="prev">← '+esc(prev.title)+'</button>':'<span></span>')+(next?'<button class="btn" id="next">'+esc(next.title)+' →</button>':'')+'</div></div>';
   $('main').innerHTML=h;
   var box=$('#blks'),tot=0;l.blocks.forEach(function(b,i){var n=render(b,id+'_'+i);if(n){box.appendChild(n);box.appendChild(nrow(n,{key:id+'_'+i,route:'lesson/'+id,where:l.title+' · part '+(i+1)}));if(/\bprac\b/.test(n.className)&&b.t!=='say'&&b.t!=='w')tot++}});
+  var psx=patSection(l);if(psx)box.parentNode.insertBefore(psx,box.nextSibling);
   if(l.lab&&l.lab.length){var ls=labSection(l);box.parentNode.insertBefore(ls,box.nextSibling);ls.parentNode.insertBefore(nrow(ls,{key:id+'_lab',route:'lesson/'+id,where:l.title+' · Word Lab',snip:''}),ls.nextSibling)}
   PREV_CTX={key:id+'_gen',route:'lesson/'+id,where:l.title};
   var prog=el('<div class="actprog small muted"></div>'),got=0;box.parentNode.insertBefore(prog,box);
@@ -108,6 +113,8 @@ function lessonView(id){
 /* ---------- block renderers ---------- */
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function norm(s){return String(s).toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim()}
+function nvar(s){var b=norm(s),e=b.replace(/(^| )'(m|re|ve|ll|d)\b/g,"$1'$2").replace(/\bwon't\b/g,'will not').replace(/\bcan't\b/g,'cannot').replace(/\bcan not\b/g,'cannot').replace(/\bshan't\b/g,'shall not').replace(/\b(\w+)n't\b/g,'$1 not').replace(/'m\b/g,' am').replace(/'re\b/g,' are').replace(/'ve\b/g,' have').replace(/'ll\b/g,' will');var t=function(x){return x.replace(/\s+/g,' ').trim()};return [b,t(e.replace(/'d\b/g,' would')),t(e.replace(/'d\b/g,' had'))]}
+function same(a,b){var A=nvar(a),B=nvar(b);for(var i=0;i<3;i++)for(var j=0;j<3;j++)if(A[i]===B[j])return true;return false}
 function render(b,key){
   var t=b.t,d;
   if(window.VIZ&&VIZ[t])return VIZ[t](b,key);
@@ -145,7 +152,7 @@ function fill(b){
   var parts=b.s.split('___');
   var n=el('<div class="blk prac">'+pracHead('Fill the gap')+withZh('<div>'+md(parts[0])+'<input class="fill" style="width:9em;display:inline-block;padding:3px 8px" autocapitalize="off" autocomplete="off" spellcheck="false">'+md(parts.slice(1).join('___'))+'</div>',b.qzh)+'<div class="row"><button class="btn small">Check</button><button class="btn small">Show answer</button></div><div class="fb"></div><div class="why">'+md(b.why||'')+zhBlock(b.zh)+(b.zh?' <button class="zhbtn" data-zh style="display:inline-block">中</button>':'')+'</div></div>');
   var inp=n.querySelector('input'),bs=n.querySelectorAll('button.btn'),fb=n.querySelector('.fb');
-  function check(){var ok=b.ans.some(function(a){return norm(a)===norm(inp.value)});fb.className='fb '+(ok?'good':'bad');fb.textContent=ok?'✓ Yes!':'Not quite. Try again or show the answer.';if(ok){n.querySelector('.why').classList.add('show');ACT(n)}}
+  function check(){var ok=b.ans.some(function(a){return same(a,inp.value)});fb.className='fb '+(ok?'good':'bad');fb.textContent=ok?'✓ Yes!':'Not quite. Try again or show the answer.';if(ok){n.querySelector('.why').classList.add('show');ACT(n)}}
   bs[0].onclick=check;inp.onkeydown=function(e){if(e.key==='Enter')check()};
   bs[1].onclick=function(){fb.className='fb';fb.textContent='Answer: '+b.ans.join(' / ');n.querySelector('.why').classList.add('show')};
   return n;
@@ -158,7 +165,7 @@ function order(b){
   function draw(){pl.innerHTML='';pool.forEach(function(x){var c=el('<button class="chip">'+esc(x.w)+'</button>');c.onclick=function(){ans.appendChild(mk(x));c.remove()};pl.appendChild(c)})}
   function mk(x){var c=el('<button class="chip">'+esc(x.w)+'</button>');c.dataset.w=x.w;c.onclick=function(){c.remove();var p=el('<button class="chip">'+esc(x.w)+'</button>');p.onclick=function(){ans.appendChild(mk(x));p.remove()};pl.appendChild(p)};return c}
   draw();var bs=n.querySelectorAll('.row .btn');
-  bs[0].onclick=function(){var got=[].map.call(ans.children,function(c){return c.dataset.w}).join(' ');var ok=norm(got)===norm(b.s)||(b.alt||[]).some(function(a){return norm(a)===norm(got)});fb.className='fb '+(ok?'good':'bad');fb.textContent=ok?'✓ Natural!':'Not quite natural yet.';if(ok){speak(b.s);ACT(n)}};
+  bs[0].onclick=function(){var got=[].map.call(ans.children,function(c){return c.dataset.w}).join(' ');var ok=same(got,b.s)||(b.alt||[]).some(function(a){return same(a,got)});fb.className='fb '+(ok?'good':'bad');fb.textContent=ok?'✓ Natural!':'Not quite natural yet.';if(ok){speak(b.s);ACT(n)}};
   bs[1].onclick=function(){ans.innerHTML='';draw();fb.textContent=''};
   bs[2].onclick=function(){fb.className='fb';fb.textContent=b.s;speak(b.s)};
   return n;
@@ -247,11 +254,11 @@ var SEN=C.senses||[],SL={},BYW={},LEADS={};
 function sw(sid){return V[SEN[sid][0]-1][0]}
 SEN.forEach(function(s,i){var w=V[s[0]-1][0];(BYW[w]=BYW[w]||[]).push(i)});
 LESSONS.forEach(function(l){(l.lab||[]).forEach(function(sid){SL[sid]=l.id});(l.pre||[]).forEach(function(p){(LEADS[p]=LEADS[p]||[]).push(l.id)})});
-var INT=[0,1,3,7,16,35];
+var INT=[0,1,3,7,16,35,70];
 function today(){return Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)}
 function sn(sid){return S.sn[sid]||[0,0,0,0]}
 function grade(sid,ok){if(sid<0){S.stat.r+=ok?1:0;S.stat.t++;save();return}var s=sn(sid).slice(),t=today();
-  if(ok){s[2]++;if(s[1]<=t){s[0]=Math.min(5,s[0]+1);s[1]=t+INT[s[0]]}}
+  if(ok){s[2]++;if(s[1]<=t){s[0]=Math.min(INT.length-1,s[0]+1);s[1]=t+INT[s[0]]}}
   else{s[3]++;s[0]=Math.max(0,s[0]-1);s[1]=t}
   S.sn[sid]=s;S.stat.r+=ok?1:0;S.stat.t++;save()}
 function seen(sid){var s=S.sn[sid];return !!s&&(s[2]+s[3])>0}
@@ -298,10 +305,10 @@ function runner(box,qs,opts){
     box.innerHTML='<div class="qhead"><span class="kind">'+esc(q.k)+(q.poly?' · one word, many meanings':'')+'</span><span class="small muted">'+(i+1)+' / '+qs.length+' · '+right+' right</span></div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="qp">'+q.p+'</div>'+
     (q.type?'<div class="row"><input class="search" style="flex:1;margin:0" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn primary" data-ck>Check</button></div>':'<div class="opts"></div>')+'<div class="fb"></div><div class="aft"></div><div class="row"><button class="btn" data-nx style="display:none">Next →</button></div>';
     var fb=box.querySelector('.fb'),nx=box.querySelector('[data-nx]'),tries=0;
-    function finish(ok){res.push({sid:q.sid,ok:ok});if(ok)right++;grade(q.sid,ok);fb.className='fb '+(ok?'good':'bad');fb.innerHTML=ok?'✓ Right':'✗ The answer is <b>'+esc(q.ans)+'</b>';if(q.after)box.querySelector('.aft').innerHTML=q.after;if(q.say)speak(q.say);nx.style.display='';nx.focus&&nx.focus()}
+    function finish(ok){res.push({sid:q.sid,ok:ok});if(ok)right++;if(q.g)q.g(ok);else grade(q.sid,ok);fb.className='fb '+(ok?'good':'bad');fb.innerHTML=ok?'✓ Right':'✗ The answer is <b>'+esc(q.ans)+'</b>';if(q.after)box.querySelector('.aft').innerHTML=q.after;if(q.say)speak(q.say);nx.style.display='';nx.focus&&nx.focus()}
     nx.onclick=function(){i++;draw()};
     if(q.type){var inp=box.querySelector('input'),ck=box.querySelector('[data-ck]');
-      function check(){if(box.dataset.lock==i)return;var ok=q.alt.some(function(a){return norm(a)===norm(inp.value)});if(ok||tries>=1){box.dataset.lock=i;ck.disabled=true;finish(ok)}else{tries++;fb.className='fb bad';fb.innerHTML='Not quite. Hint: '+q.ans.length+' letters, starts with <b>'+esc(q.ans.slice(0,2))+'</b>. One more try.'}}
+      function check(){if(box.dataset.lock==i)return;var ok=q.alt.some(function(a){return same(a,inp.value)});if(ok||tries>=1){box.dataset.lock=i;ck.disabled=true;finish(ok)}else{tries++;fb.className='fb bad';fb.innerHTML='Not quite. Hint: '+q.ans.length+' letters, starts with <b>'+esc(q.ans.slice(0,2))+'</b>. One more try.'}}
       ck.onclick=check;inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();if(nx.style.display==='')nx.click();else check()}};setTimeout(function(){try{inp.focus()}catch(e){}},30)}
     else{var ob=box.querySelector('.opts');q.opts.forEach(function(o){var b=el('<button class="opt">'+md(o)+'</button>');b.onclick=function(){if(ob.dataset.d)return;ob.dataset.d=1;[].forEach.call(ob.children,function(c,j){if(q.opts[j]===q.ans)c.classList.add('right')});if(o!==q.ans)b.classList.add('wrong');finish(o===q.ans)};ob.appendChild(b)})}
   }
@@ -336,13 +343,13 @@ function labSection(l){
 function linksRow(l){var pre=(l.pre||[]).filter(function(p){return BYID[p]}),nx=(LEADS[l.id]||[]).filter(function(p){return BYID[p]});if(!pre.length&&!nx.length)return '';
   return '<div class="links small">'+(pre.length?'<div><span class="muted">Builds on:</span> '+pre.map(function(p){return '<a href="#lesson/'+p+'">'+(S.done[p]?'✓ ':'')+esc(BYID[p].title)+'</a>'}).join(' · ')+'</div>':'')+(nx.length?'<div><span class="muted">Leads to:</span> '+nx.map(function(p){return '<a href="#lesson/'+p+'">'+esc(BYID[p].title)+'</a>'}).join(' · ')+'</div>':'')+'</div>'}
 /* review and unit tests */
-function reviewView(){setTitle('Review');var due=dueList();var m=$('main');
-  if(!due.length){m.innerHTML='<div class="card"><b>Nothing is due today.</b><div class="small muted">Meanings come back for review 1, 3, 7, 16 and 35 days after you get them right. Finish a lesson\'s Word Lab to add more.</div><div class="row"><a class="btn" href="#home">Home</a></div></div>';return}
-  due.sort(function(a,b){return sn(a)[1]-sn(b)[1]});var set=shuffle(due.slice(0,30));
-  m.innerHTML='<div class="card"><b>Review · '+due.length+' meanings due</b><div class="small muted">This session has '+set.length+'. Question types get harder as a meaning gets stronger.</div><div class="run"></div></div>';
-  runner(m.querySelector('.run'),set.map(function(i){return qFor(i,due,mixedKind(i))}),{pool:due,next:['Back home',function(){go('home')}]})}
+function reviewView(){setTitle('Review');var due=dueList(),pd=pDue();var m=$('main');
+  if(!due.length&&!pd.length){m.innerHTML='<div class="card"><b>Nothing is due today.</b><div class="small muted">Meanings and pattern sentences come back for review 1, 3, 7, 16, 35 and 70 days after you get them right. Finish a lesson\'s Word Lab or drill a sentence pattern to add more.</div><div class="row"><a class="btn" href="#home">Home</a></div></div>';return}
+  due.sort(function(a,b){return sn(a)[1]-sn(b)[1]});pd.sort(function(a,b){return pn(a)[1]-pn(b)[1]});var set=shuffle(due.slice(0,30)),pset=pd.slice(0,12);
+  m.innerHTML='<div class="card"><b>Review · '+(due.length?due.length+' meanings':'')+(due.length&&pd.length?' and ':'')+(pd.length?pd.length+' pattern sentences':'')+' due</b><div class="small muted">This session has '+(set.length+pset.length)+'. Question types get harder as a meaning gets stronger.</div><div class="run"></div></div>';
+  runner(m.querySelector('.run'),shuffle(set.map(function(i){return qFor(i,due,mixedKind(i))}).concat(pset.map(function(k){var x=pItem(k);return pQ(x[0],x[1])}))),{pool:due,next:['Back home',function(){go('home')}]})}
 function unitOf(si,ui){var st=C.stages[si];return st&&st.units[ui]}
-function testView(si,ui){var u=unitOf(+si,+ui);if(!u){homeView();return}var key=si+'.'+ui;setTitle('Unit test');
+function testView(si,ui){var u=unitOf(+si,+ui);if(!u){homeView();return}if(needBlocks(C.stages[+si],function(){testView(si,ui)}))return;var key=si+'.'+ui;setTitle('Unit test');
   var ids=[];u.lessons.forEach(function(l){ids=ids.concat(l.lab||[])});
   var qb=[];u.lessons.forEach(function(l){l.blocks.forEach(function(b){if(b.t==='q')qb.push(b)})});
   var qs=shuffle(ids).slice(0,18).map(function(i,k){return qFor(i,ids,['m','w','s'][k%3])});
@@ -351,13 +358,13 @@ function testView(si,ui){var u=unitOf(+si,+ui);if(!u){homeView();return}var key=
   var m=$('main');m.innerHTML='<div class="card"><div class="small muted">'+esc(C.stages[si].title)+'</div><b>Unit test · '+esc(u.title)+'</b><div class="small muted">'+qs.length+' questions on the meanings and patterns from this unit. Your best score is saved'+(S.test[key]!=null?' (best so far: '+S.test[key]+'%)':'')+'.</div><div class="run"></div></div>';
   runner(m.querySelector('.run'),qs,{pool:ids,done:function(p){S.test[key]=Math.max(S.test[key]||0,p);save()},next:['Back to '+C.stages[si].title,function(){go('stage/'+C.stages[si].id)}]})}
 function dashboard(){var tot=SEN.length;if(!tot)return '';var ln=0,ms=0;for(var k in S.sn){if(!SEN[+k])continue;if(S.sn[k][0]>=1)ln++;if(S.sn[k][0]>=3)ms++}
-  var due=dueList().length,sc=LESSONS.map(function(l){return lessonScore(l.id)}).filter(function(x){return x!=null}),av=sc.length?Math.round(sc.reduce(function(a,b){return a+b},0)/sc.length):null;
+  var due=dueList().length+pDue().length,ps=pSum(),sc=LESSONS.map(function(l){return lessonScore(l.id)}).filter(function(x){return x!=null}),av=sc.length?Math.round(sc.reduce(function(a,b){return a+b},0)/sc.length):null;
   var tk=Object.keys(S.test),ta=tk.length?Math.round(tk.reduce(function(a,k){return a+S.test[k]},0)/tk.length):null,acc=S.stat.t?Math.round(S.stat.r/S.stat.t*100):null;
   var words=Object.keys(BYW).length;
   return '<div class="card dash"><b>Your progress</b><div class="stats">'+
   '<div><span class="n">'+ms.toLocaleString()+'</span><span class="l">meanings mastered</span></div><div><span class="n">'+ln.toLocaleString()+'</span><span class="l">meanings learned</span></div><div><span class="n">'+(av==null?'–':av+'%')+'</span><span class="l">average lesson score</span></div><div><span class="n">'+(acc==null?'–':acc+'%')+'</span><span class="l">answers right</span></div><div><span class="n">'+(ta==null?'–':ta+'%')+'</span><span class="l">unit tests ('+tk.length+')</span></div><div><span class="n">'+due+'</span><span class="l">due for review</span></div></div>'+
   '<div class="small muted">Mastered meanings: '+ms+' of '+tot.toLocaleString()+' (all everyday meanings of '+words.toLocaleString()+' words)</div><div class="bar"><i style="width:'+(ms/tot*100)+'%"></i></div>'+
-  '<div class="row">'+(due?'<button class="btn primary" onclick="location.hash=\'review\'">Review '+due+' now</button>':'')+'</div></div>'}
+  '<div class="small muted">Pattern sentences strong: '+ps.m+' of '+ps.n+'</div><div class="bar"><i style="width:'+(ps.n?ps.m/ps.n*100:0)+'%"></i></div>'+'<div class="row">'+(due?'<button class="btn primary" onclick="location.hash=\'review\'">Review '+due+' now</button>':'')+'<a class="btn" href="#patterns">Sentence patterns</a></div></div>'}
 /* frequency lists (JC 12-18): words by frequency with POS filter; all meanings ranked by estimated frequency */
 var WF=C.wf||[],WP=C.wpos||[],POSF=[['all','All'],['noun','Nouns'],['verb','Verbs'],['adjective','Adjectives'],['adverb','Adverbs'],['other','Other']];
 var MAIN4={noun:1,verb:1,adjective:1,adverb:1};
@@ -392,6 +399,55 @@ function meanView(p){p=p||'all';setTitle('Meanings by frequency');var R=senseRan
   var ml=$('#ml');listPager(ml,idx,row,200);
   $('#ms').oninput=function(){var q=this.value.trim().toLowerCase();listPager(ml,q?idx.filter(function(i){return sw(i).toLowerCase().indexOf(q)===0}):idx,row,200)};
 }
+
+/* ---------- Pattern Lab: high-frequency sentence patterns, drills, spaced review (JC 12-18 13:54, 14:01, 14:05) ---------- */
+var PAT=C.patterns||[],PBY={},PHOME={};
+PAT.forEach(function(p,i){p.ix=i;PBY[p.id]=p;(PHOME[p.h]=PHOME[p.h]||[]).push(p)});
+var FAM=[['time','Time and tense','时间与时态'],['ask','Questions, requests and modal verbs','提问、请求和情态动词'],['link','Linking ideas: reasons, conditions and clauses','连接想法：原因、条件和从句']];
+var TIER={S:['Top','最高频','Used all day by native speakers. Drilled most.'],A:['Common','常用','Common in daily life and work.'],B:['Useful','有用','Good to have; drilled less.'],R:['Recognize','认得就行','Rare in speech. Know it when you see it; no drill.']};
+function pk(p,i){return p.id+'.'+i}
+function pn(k){return (S.pn||{})[k]||[0,0,0,0]}
+function pgrade(k,ok){S.pn=S.pn||{};var s=pn(k).slice(),t=today();
+  if(ok){s[2]++;if(s[1]<=t){s[0]=Math.min(INT.length-1,s[0]+1);s[1]=t+INT[s[0]]}}else{s[3]++;s[0]=Math.max(0,s[0]-1);s[1]=t}
+  S.pn[k]=s;S.stat.r+=ok?1:0;S.stat.t++;save()}
+function pItem(k){var a=k.split('.'),p=PBY[a[0]];return p&&p.it[+a[1]]?[p,+a[1]]:null}
+function pDue(){var o=[],t=today();for(var k in (S.pn||{})){var s=S.pn[k];if(pItem(k)&&(s[2]+s[3])>0&&s[1]<=t)o.push(k)}return o}
+function pStats(p){var l=0,m=0;p.it.forEach(function(x,i){var s=pn(pk(p,i));if(s[0]>=1)l++;if(s[0]>=3)m++});return {n:p.it.length,l:l,m:m}}
+function pVariants(a){var v=[a],rep=[[/\b(\w+)'m\b/i,'$1 am'],[/n't\b/i,' not'],[/'re\b/i,' are'],[/'ve\b/i,' have'],[/'ll\b/i,' will'],[/'s\b/i,' is'],[/'s\b/i,' has'],[/'d\b/i,' would'],[/'d\b/i,' had']];
+  var b=a.replace(/’/g,"'");v.push(b);
+  rep.forEach(function(r){var x=b.replace(r[0],r[1]).replace(/\s+/g,' ');if(x!==b){v.push(x);rep.forEach(function(r2){var y=x.replace(r2[0],r2[1]).replace(/\s+/g,' ');if(y!==x)v.push(y)})}});
+  v.push(b.replace(/\bcan't\b/i,'cannot'),b.replace(/\bwon't\b/i,'will not'),b.replace(/\bdoesn't\b/i,'does not'));
+  if(/^(even though|although)$/i.test(b))v.push('even though','although');
+  return v}
+function pQ(p,i){var it=p.it[i],s=it[0],key=it[1],a=s.toLowerCase().indexOf(key.toLowerCase());if(a<0)a=0;var b=a+key.length;
+  if(/^['’]/.test(key))while(a>0&&/[A-Za-z]/.test(s[a-1]))a--;
+  var ans=s.slice(a,b),k=pk(p,i);
+  return {sid:-2,pk:k,k:p.ti.split(':')[0],p:withZh('<div class="ex big">'+md(s.slice(0,a))+'<span class="gap">_____</span>'+(it[2]?' <span class="phint">'+esc(it[2])+'</span>':'')+md(s.slice(b))+'</div>',it[3])+'<div class="small muted">Type the missing words. <a href="#pattern/'+p.id+'">'+esc(p.ti)+'</a></div>',
+    type:true,ans:ans,alt:pVariants(ans),after:'<i>'+esc(s)+'</i>',say:s,g:function(ok){pgrade(k,ok)}}}
+function pPick(p,n){var t=today(),un=[],due=[],rest=[];p.it.forEach(function(x,i){var s=S.pn&&S.pn[pk(p,i)];if(!s)un.push(i);else if(s[1]<=t)due.push(i);else rest.push(i)});
+  rest.sort(function(a,b){return pn(pk(p,a))[0]-pn(pk(p,b))[0]});return shuffle(un.concat(due,rest).slice(0,n))}
+function pSum(){var n=0,l=0,m=0;PAT.forEach(function(p){if(p.t==='R')return;var s=pStats(p);n+=s.n;l+=s.l;m+=s.m});return {n:n,l:l,m:m}}
+function tierTag(t){return '<span class="ptier t'+t+'">'+esc(TIER[t][0])+'</span>'}
+function patternsView(){setTitle('Sentence patterns');var due=pDue().length,su=pSum();
+  var h='<div class="card"><b>Sentence patterns</b>'+withZh('<div class="small muted">Native speakers build most of what they say from a small set of frames: <i>I\'ve been meaning to…</i>, <i>Is it OK if…?</i>, <i>The thing is…</i>. Each pattern below says why it works and when people use it, then drills it in real sentences. Sentences you get right come back after 1, 3, 7, 16, 35 and 70 days. A sentence is strong after three right answers on different days.</div>','母语者说的话大多由一小套句型拼成：I\'ve been meaning to…、Is it OK if…?、The thing is…。下面每个句型都讲清为什么这样说、什么时候用，再放到真实句子里练。答对的句子会在 1、3、7、16、35、70 天后再出现。一个句子在不同的日子答对三次就算掌握。')+
+    '<div class="bar" style="margin-top:8px"><i style="width:'+(su.n?su.m/su.n*100:0)+'%"></i></div><div class="small muted">'+su.m+' of '+su.n+' drill sentences strong · '+su.l+' started</div>'+
+    (due?'<div class="row"><a class="btn primary" href="#review">Review '+due+' sentences now</a></div>':'')+'</div>';
+  FAM.forEach(function(f){var ps=PAT.filter(function(p){return p.f===f[0]});if(!ps.length)return;
+    h+='<div class="card"><b>'+esc(f[1])+'</b> <span class="small muted">'+esc(f[2])+'</span><div class="plist">'+ps.map(function(p){var s=pStats(p);
+      return '<a class="prow" href="#pattern/'+p.id+'">'+tierTag(p.t)+'<span class="pt">'+esc(p.ti)+'<span class="small muted zhinline"> '+esc(p.zt)+'</span></span><span class="small muted">'+(p.t==='R'?'read only':s.m+'/'+s.n)+'</span></a>'}).join('')+'</div></div>'});
+  h+='<div class="card small muted">'+Object.keys(TIER).map(function(t){return tierTag(t)+' '+esc(TIER[t][2])}).join('<br>')+'</div>';
+  $('main').innerHTML=h}
+function patternView(id){var p=PBY[id];if(!p){patternsView();return}setTitle('Pattern');var s=pStats(p),hl=BYID[p.h];
+  var h='<div class="card"><div class="small muted"><a href="#patterns">Sentence patterns</a> · '+tierTag(p.t)+'</div><h1 style="margin:6px 0">'+esc(p.ti)+'</h1><div class="small muted">'+esc(p.zt)+'</div>'+
+    [['Why it works',p.why],['When people use it',p.use],['Everyday habit',p.habit]].filter(function(x){return x[1]}).map(function(x){return '<div class="psec"><div class="kind">'+x[0]+'</div>'+withZh('<div>'+md(x[1][0])+'</div>',x[1][1])+'</div>'}).join('')+
+    (hl?'<div class="small" style="margin-top:8px">Taught in: <a href="#lesson/'+hl.id+'">'+esc(hl.title)+'</a></div>':'')+'</div>';
+  h+='<div class="card"><b>'+(p.t==='R'?'Examples':'Examples to listen to')+'</b><ul class="notice">'+p.it.slice(0,p.t==='R'?p.it.length:4).map(function(x){return '<li><button class="say" data-say="'+esc(x[0])+'">🔊</button><span>'+withZh(md(x[0]),x[3])+'</span></li>'}).join('')+'</ul></div>';
+  if(p.t!=='R'&&p.it.length)h+='<div class="card"><b>Drill</b><div class="small muted">'+s.m+' of '+s.n+' sentences strong · '+s.l+' started. Each round has 8 sentences: new ones first, then ones that are due, then your weakest.</div><div class="row"><button class="btn primary" id="pgo">Practice 8 sentences</button></div><div class="run"></div></div>';
+  $('main').innerHTML=h;
+  var g=$('#pgo');if(g)g.onclick=function(){g.parentNode.style.display='none';var run=$('main .run');
+    runner(run,pPick(p,8).map(function(i){return pQ(p,i)}),{next:['All patterns',function(){go('patterns')}]})}}
+function patSection(l){var ps=PHOME[l.id];if(!ps||!ps.length)return null;
+  return el('<div class="blk card"><div class="kind">Sentence patterns from this lesson</div>'+withZh('<div class="small muted">Drill these until they come out without thinking. They return for review on a fixed plan.</div>','反复练这些句型，直到不假思索就能说出来。之后会按固定计划复习。')+'<div class="plist">'+ps.map(function(p){var s=pStats(p);return '<a class="prow" href="#pattern/'+p.id+'">'+tierTag(p.t)+'<span class="pt">'+esc(p.ti)+'</span><span class="small muted">'+(p.t==='R'?'read only':s.m+'/'+s.n)+'</span></a>'}).join('')+'</div></div>')}
 
 /* ---------- question notes ---------- */
 if(!Array.isArray(S.notes))S.notes=[];
@@ -468,9 +524,11 @@ function searchView(){
   $('main').innerHTML='<input class="search" id="q" placeholder="Search lessons: commas, present perfect, sonnet…"><div id="res"></div>';
   var all='<div class="card toc">'+C.stages.map(function(st){return '<b>'+esc(st.title)+'</b>'+st.units.map(function(u){return '<div class="small muted" style="margin-top:6px">'+esc(u.title)+'</div>'+u.lessons.map(function(l){return '<a href="#lesson/'+l.id+'">'+(S.done[l.id]?'✓ ':'')+esc(l.title)+'</a>'}).join('')}).join('')}).join('<hr style="border:0;border-top:1px solid var(--line)">')+'</div>';
   $('#res').innerHTML=all;
-  $('#q').oninput=function(){var q=this.value.trim().toLowerCase();if(!q){$('#res').innerHTML=all;return}
-    var hits=LESSONS.filter(function(l){return (l.title+' '+(l.zt||'')+' '+l.text).toLowerCase().indexOf(q)>=0}).slice(0,60);
-    $('#res').innerHTML='<div class="card toc">'+(hits.length?hits.map(function(l){return '<a href="#lesson/'+l.id+'">'+esc(l.title)+' <span class="small muted">· '+esc(l.stage.title)+'</span></a>'}).join(''):'No lessons found.')+'</div>'};
+  LESSONS.forEach(function(l){if(l._lc==null)l._lc=(l.title+' '+(l.zt||'')+' '+l.text).toLowerCase()});
+  var tm=0;$('#q').oninput=function(){var inp=this;clearTimeout(tm);tm=setTimeout(function(){find(inp.value)},150)};
+  function find(v){var q=v.trim().toLowerCase();if(!q){$('#res').innerHTML=all;return}
+    var hits=LESSONS.filter(function(l){return l._lc.indexOf(q)>=0}).slice(0,60);
+    $('#res').innerHTML='<div class="card toc">'+(hits.length?hits.map(function(l){return '<a href="#lesson/'+l.id+'">'+esc(l.title)+' <span class="small muted">· '+esc(l.stage.title)+'</span></a>'}).join(''):'No lessons found.')+'</div>'}
 }
 function offlineStatus(){
   var o=$('#offst'),pb=$('#pst');if(!o)return;

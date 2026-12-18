@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='dca0ac148a',CACHE='native-english-'+VER,F=[{"k":"stage","u":"data/found.679adfbee9.json","n":229138},{"k":"stage","u":"data/core1.9ba86b3bb2.json","n":407340},{"k":"stage","u":"data/core2.a8dafb26bd.json","n":171482},{"k":"stage","u":"data/uni.258dd6c24b.json","n":92451},{"k":"meta","u":"data/meta.1f059a33dc.json","n":88910},{"k":"senses","u":"data/senses.66553f1739.json","n":560908},{"k":"vocab","u":"data/vocab.ab51f3d96b.json","n":833425}];
+var VER='ac078dcec3',CACHE='native-english-'+VER,F=[{"k":"stage","u":"data/found.fc37718256.json","n":62177},{"k":"stage","u":"data/core1.02c50f2cc7.json","n":126135},{"k":"stage","u":"data/core2.fe6ee7de3a.json","n":57917},{"k":"stage","u":"data/uni.0c0590c806.json","n":34557},{"k":"blocks","u":"data/blocks-found.b3b38a5731.json","n":182822},{"k":"blocks","u":"data/blocks-core1.726217220f.json","n":307594},{"k":"blocks","u":"data/blocks-core2.2aa384718d.json","n":121886},{"k":"blocks","u":"data/blocks-uni.c4f348d3d5.json","n":61107},{"k":"meta","u":"data/meta.1f059a33dc.json","n":88910},{"k":"senses","u":"data/senses.66553f1739.json","n":560908},{"k":"patterns","u":"data/patterns.94a231b175.json","n":202391},{"k":"vocab","u":"data/vocab.ab51f3d96b.json","n":833425}];
 var http=location.protocol.indexOf('http')===0;
 function $(id){return document.getElementById(id)}
 function onReady(fn){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fn);else fn()}
@@ -48,20 +48,42 @@ function getOne(f,cache){
     });
   });
 }
+function build(P1,texts){
+  var C={stages:[]},V=null;
+  P1.forEach(function(f,i){
+    var d=JSON.parse(texts[i]);
+    if(f.k==='stage')C.stages.push(d);
+    else if(f.k==='vocab')V=d;
+    else if(f.k==='meta'){for(var k in d)C[k]=d[k]}
+    else C[f.k]=d;
+  });
+  window.COURSE=C;window.VOCAB=V;
+}
+function attach(t){
+  var d=JSON.parse(t),st=(window.COURSE.stages||[]).find(function(s){return s.id===d.st});
+  if(st)st.units.forEach(function(u){u.lessons.forEach(function(l){if(d.b[l.id])l.blocks=d.b[l.id]})});
+}
+/* Lesson texts (the part that grows) load after the app starts when they are already saved on this device. */
 function load(){
   got=0;prog();
+  var P1=F.filter(function(f){return f.k!=='blocks'}),P2=F.filter(function(f){return f.k==='blocks'});
   openCache().then(function(cache){
-    return Promise.all(F.map(function(f){return getOne(f,cache)}));
-  }).then(function(texts){
-    var C={stages:[]},V=null;
-    F.forEach(function(f,i){
-      var d=JSON.parse(texts[i]);
-      if(f.k==='stage')C.stages.push(d);
-      else if(f.k==='vocab')V=d;
-      else if(f.k==='meta'){for(var k in d)C[k]=d[k]}
-      else C[f.k]=d;
+    var chk=cache?Promise.all(P2.map(function(f){return caches.match(f.u).then(function(h){return !!h},function(){return false})})):Promise.resolve(P2.map(function(){return false}));
+    return chk.then(function(have){
+      var warm=have.every(Boolean);
+      var p1=Promise.all(P1.map(function(f){return getOne(f,cache)}));
+      var t2=P2.map(function(f){var p=getOne(f,cache);p.catch(function(){});return p});
+      return p1.then(function(texts){
+        build(P1,texts);
+        var BLP={};
+        P2.forEach(function(f,i){var p=t2[i].then(attach);p.catch(function(){});BLP[f.u.replace(/^data\/blocks-|\.[0-9a-f]+\.json$/g,'')]=p});
+        window.NE_BLOCKS=function(id){return BLP[id]||Promise.resolve()};
+        var all=Promise.all(P2.map(function(f,i){return BLP[f.u.replace(/^data\/blocks-|\.[0-9a-f]+\.json$/g,'')]}));
+        return warm?null:all;
+      });
     });
-    window.COURSE=C;window.VOCAB=V;window.NE_LOADMS=Date.now()-t0;
+  }).then(function(){
+    window.NE_LOADMS=Date.now()-t0;
     onReady(start);
   }).catch(function(e){
     onReady(function(){

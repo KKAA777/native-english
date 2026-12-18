@@ -103,7 +103,7 @@ function swap(b){
 /* ===== sort into groups ===== */
 function sort(b){
   var f=F(b.raw),bk=sp(f[1],' | '),items=shuffle(sp(f[2],';;').map(function(x){var p=x.split('>');return {w:p[0].trim(),g:(+p[1]||1)-1,why:(p[2]||'').trim()}}));
-  var n=el('<div class="blk prac">'+head('Sort it',f[0])+'<div class="small muted">Tap a word, then tap the group it belongs to.</div><div class="chips pool"></div><div class="bins"></div><div class="fb"></div>'+zh(f[3])+'</div>');
+  var n=el('<div class="blk prac">'+head('Sort it',f[0])+'<div class="small muted">Tap a word, then tap the group it belongs to.</div><div class="chips pool"></div><div class="bins"></div><div class="fb"></div>'+(f.length>4&&f[3]?'<div class="small muted shint">'+md(f[3])+'</div>':'')+zh(f.length>4?f[4]:f[3])+'</div>');
   var pool=n.querySelector('.pool'),bins=n.querySelector('.bins'),fb=n.querySelector('.fb'),sel=null,left=items.length,miss=0;
   bins.style.gridTemplateColumns=bk.length>3?'repeat(auto-fit,minmax(130px,1fr))':'repeat('+bk.length+',1fr)';
   var B=bk.map(function(name,i){var d=el('<div class="bin"><div class="bh">'+md(name)+'</div><div class="bb"></div></div>');d.onclick=function(){if(!sel)return;var it=sel.__it;if(it.g===i){d.querySelector('.bb').appendChild(el('<span class="chip ok">'+md(it.w)+'</span>'));sel.remove();sel=null;left--;fb.className='fb good';fb.innerHTML='✓ '+(it.why?md(it.why):'Right.');if(!left){fb.innerHTML='✓ All sorted'+(miss?' ('+miss+' wrong tries).':' with no mistakes!');done(n)}}else{miss++;sel.classList.add('shake');var s=sel;setTimeout(function(){s.classList.remove('shake')},400);fb.className='fb bad';fb.innerHTML='Not that group. '+(it.why?md(it.why):'Try another.')}};bins.appendChild(d);return d});

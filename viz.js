@@ -165,7 +165,7 @@ var MOVE={
  'over':{p:[[40,160],[110,10],[230,10],[300,160]],s:'The ball flies over the box.'},'under':{r:10,p:[[30,162],[170,162],[310,162]],s:'The ball rolls under the box.'},
  'through':{p:[[30,108],[170,108],[310,108]],tunnel:1,s:'The ball goes through the box.'},'past':{p:[[30,180],[170,180],[320,180]],s:'The ball rolls past the box.'},
  'around':{loop:1,s:'The ball goes around the box.'},'across':{p:[[170,198],[170,150]],road:1,s:'The ball rolls across the road.'},'along':{p:[[40,176],[320,176]],road:1,s:'The ball rolls along the road.'},
- 'towards':{p:[[330,160],[262,160]],s:'The ball rolls towards the box.'},'away from':{p:[[262,160],[330,160]],s:'The ball rolls away from the box.'},
+ 'toward':{p:[[330,160],[262,160]],s:'The ball rolls toward the box.'},'away from':{p:[[262,160],[330,160]],s:'The ball rolls away from the box.'},
  'up':{p:[[262,160],[262,30]],s:'The ball goes up.'},'down':{p:[[262,30],[262,160]],s:'The ball comes down.'}
 };
 function scene(opt){
@@ -180,7 +180,7 @@ function scene(opt){
   return s+'</svg>';
 }
 function prep(b){
-  var f=F(b.raw),words=sp(f[0],',').filter(Boolean),mv=(b.lab||'')==='move';
+  var f=F(b.raw),mv=(b.lab||'')==='move',words=sp(f[0],',').filter(function(w){return w&&(mv?MOVE:PLACE)[w]});
   var n=el('<div class="blk prac viz">'+head(mv?'Watch the movement':'Where is the ball?',f[1]||'')+'<div class="stage"></div><div class="psent"></div><div class="tabs"></div><div class="row"><button class="btn small tm">🎯 Test me</button></div><div class="ptest"></div>'+zh(f[2])+'</div>');
   var stg=n.querySelector('.stage'),ps=n.querySelector('.psent'),tabs=n.querySelector('.tabs'),pt=n.querySelector('.ptest'),anim=0,score=0,tries=0;
   function draw(w,cb){var d=(mv?MOVE:PLACE)[w];if(!d)return;var two=(!mv&&d.two);stg.innerHTML=scene({two:two,tunnel:d.tunnel,road:d.road});var svg=stg.firstChild,ball=svg.querySelector('.ball');

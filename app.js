@@ -1,3 +1,4 @@
+window.NE_APP=function(){
 (function(){
 'use strict';
 var C=window.COURSE, V=window.VOCAB;
@@ -18,7 +19,7 @@ C.stages.forEach(function(st,si){st.units.forEach(function(u){u.lessons.forEach(
 var synth=window.speechSynthesis,voices=[];
 function loadVoices(){if(!synth)return;voices=synth.getVoices().filter(function(v){return /^en/i.test(v.lang)})}
 if(synth){loadVoices();synth.onvoiceschanged=loadVoices}
-function pickVoice(){if(!voices.length)loadVoices();var v=voices.find(function(v){return v.name===S.voice});if(v)return v;return voices.find(function(v){return /en-US/i.test(v.lang)&&/Samantha|Ava|Allison|Google US/i.test(v.name)})||voices.find(function(v){return /en-US/i.test(v.lang)})||voices[0]}
+function pickVoice(){if(!voices.length)loadVoices();var off=navigator.onLine===false;var v=voices.find(function(v){return v.name===S.voice&&!(off&&v.localService===false)});if(v)return v;if(off){var lv=voices.find(function(v){return /en-US/i.test(v.lang)&&v.localService!==false})||voices.find(function(v){return /^en/i.test(v.lang)&&v.localService!==false});if(lv)return lv}return voices.find(function(v){return /en-US/i.test(v.lang)&&/Samantha|Ava|Allison|Google US/i.test(v.name)})||voices.find(function(v){return /en-US/i.test(v.lang)})||voices[0]}
 function speak(t){if(!synth){alert('Speech is not available on this device.');return}synth.cancel();var u=new SpeechSynthesisUtterance(String(t).replace(/\*|_/g,''));var v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=S.rate||0.95;synth.speak(u)}
 window.__speak=speak;
 window.__h={esc:esc,md:function(x){return md(x)},el:el,speak:function(t){speak(t)}};
@@ -168,9 +169,10 @@ function say(b){
   bs[0].onclick=function(){speak(plain)};
   bs[1].onclick=function(){var r=S.rate;S.rate=0.6;speak(plain);S.rate=r};
   if(Rec)bs[2].onclick=function(){
+    if(navigator.onLine===false){fb.className='fb bad';fb.innerHTML=esc('Speech checking needs an internet connection on most devices. Listening and everything else still work offline.')+'<div class="zh show">大多数设备上，语音识别需要联网。听读和其他功能断网也能用。</div>';return}
     try{var r=new Rec();r.lang='en-US';r.interimResults=false;r.maxAlternatives=1;fb.className='fb rec';fb.textContent='Listening…';
       r.onresult=function(e){var heard=e.results[0][0].transcript;var want=norm(plain).split(' '),got=norm(heard).split(' ');var hit=0;var html=want.map(function(w){var ok=got.indexOf(w)>=0;if(ok)hit++;return '<span class="'+(ok?'hl-ok':'hl-miss')+'">'+esc(w)+'</span>'}).join(' ');fb.className='fb';fb.innerHTML='Heard: “'+esc(heard)+'”<br>'+html+'<br>'+Math.round(hit/want.length*100)+'% of the words matched.'};
-      r.onerror=function(e){fb.className='fb bad';fb.textContent='Could not listen ('+e.error+'). Check microphone permission.'};
+      r.onerror=function(e){fb.className='fb bad';fb.textContent=e.error==='network'?'Speech checking needs an internet connection on most devices. Listening and everything else still work offline.':'Could not listen ('+e.error+'). Check microphone permission.'};
       r.start()}catch(e){fb.textContent='Speech recognition is not available here.'}
   };
   return n;
@@ -365,24 +367,27 @@ function fmtPM(x){return x>=100?Math.round(x).toLocaleString():x>=1?x.toFixed(1)
 function vocabModes(cur){return '<div class="seg vmodes">'+[['vocab','Levels'],['freq','Words by frequency'],['mean','Meanings by frequency']].map(function(m){return '<button data-vm="'+m[0]+'" class="'+(m[0]===cur?'act':'')+'">'+m[1]+'</button>'}).join('')+'</div>'}
 function bindModes(){[].forEach.call(document.querySelectorAll('.vmodes button'),function(b){b.onclick=function(){go(b.dataset.vm==='vocab'?'vocab':b.dataset.vm+'/all')}})}
 function posSeg(cur,base){return '<div class="seg possel">'+POSF.map(function(p){return '<button data-p="'+p[0]+'" class="'+(p[0]===cur?'act':'')+'">'+p[1]+'</button>'}).join('')+'</div>'}
+function dirSeg(k){var r=S.sortd&&S.sortd[k]===-1;return '<div class="seg dirsel"><button data-d="1" class="'+(r?'':'act')+'">Most frequent first ↓</button><button data-d="-1" class="'+(r?'act':'')+'">Rarest first ↑</button></div>'}
+function bindDir(k,again){[].forEach.call(document.querySelectorAll('.dirsel button'),function(b){b.onclick=function(){S.sortd=S.sortd||{};S.sortd[k]=+b.dataset.d;save();again()}})}
+function isRev(k){return !!(S.sortd&&S.sortd[k]===-1)}
 function listPager(box,items,row,step){var n=0;function more(){var h=items.slice(n,n+step).map(row).join('');n+=step;var b=box.querySelector('.more');if(b)b.remove();box.insertAdjacentHTML('beforeend',h+(n<items.length?'<button class="btn more" style="margin:10px">Show more ('+(items.length-n).toLocaleString()+' left)</button>':''));var mb=box.querySelector('.more');if(mb)mb.onclick=more}box.innerHTML='';more()}
 function freqView(p){p=p||'all';setTitle('Words by frequency');
   function fq(i){var w=V[i][0],ss=BYW[w];if(p==='all'||!ss)return WF[i]||0;return ss.filter(function(k){return posOk([SEN[k][1]],p)}).reduce(function(a,k){return a+SEN[k][7]},0)}
   var FQ={};var idx=V.map(function(e,i){return i}).filter(function(i){return posOk(WP[i]||[V[i][2]],p)});idx.forEach(function(i){FQ[i]=fq(i)});idx.sort(function(a,b){return FQ[b]-FQ[a]});
-  var h=vocabModes('freq')+'<div class="card"><b>'+idx.length.toLocaleString()+' '+(p==='all'?'words':POSF.find(function(x){return x[0]===p})[1].toLowerCase())+', most frequent first</b>'+withZh('<div class="small muted">Frequency is how many times the word appears per million words of everyday English, counting all its forms (take, takes, took, taken, taking). A word with two parts of speech, like <i>change</i>, appears under both, ranked by how often it is used as that part of speech.</div>','频率是这个词在每一百万词的日常英语里出现的次数，同一个词的各种形式（take、takes、took、taken、taking）合并计算。有两种词性的词（比如 change）在两个词性下都会出现，并按它作该词性使用的频率排名。')+posSeg(p)+'</div><input class="search" id="fs" placeholder="Find a word in this list…"><div class="card" style="padding:0" id="fl"></div>';
+  var pos={};idx.forEach(function(i,k){pos[i]=k+1});if(isRev('freq'))idx.reverse();
+  var h=vocabModes('freq')+'<div class="card"><b>'+idx.length.toLocaleString()+' '+(p==='all'?'words':POSF.find(function(x){return x[0]===p})[1].toLowerCase())+(isRev('freq')?', rarest first':', most frequent first')+'</b>'+withZh('<div class="small muted">Frequency is how many times the word appears per million words of everyday English, counting all its forms (take, takes, took, taken, taking). A word with two parts of speech, like <i>change</i>, appears under both, ranked by how often it is used as that part of speech.</div>','频率是这个词在每一百万词的日常英语里出现的次数，同一个词的各种形式（take、takes、took、taken、taking）合并计算。有两种词性的词（比如 change）在两个词性下都会出现，并按它作该词性使用的频率排名。')+posSeg(p)+dirSeg('freq')+'</div><input class="search" id="fs" placeholder="Find a word in this list…"><div class="card" style="padding:0" id="fl"></div>';
   $('main').innerHTML=h;bindModes();
-  [].forEach.call(document.querySelectorAll('.possel button'),function(b){b.onclick=function(){go('freq/'+b.dataset.p)}});
-  var pos={};idx.forEach(function(i,k){pos[i]=k+1});
+  [].forEach.call(document.querySelectorAll('.possel button'),function(b){b.onclick=function(){go('freq/'+b.dataset.p)}});bindDir('freq',function(){freqView(p)});
   function row(i){var e=V[i];return '<div class="word'+(S.known[e[0]]?' known':'')+'" data-w="'+e[1]+'"><span class="fr">'+pos[i]+'</span><button class="spk" data-say="'+esc(e[0])+'">🔊</button><span class="w">'+esc(e[0])+'</span><span class="d">'+esc((WP[i]||[e[2]]).join(', '))+' · <b>'+fmtPM(FQ[i])+'</b> per million'+(p!=='all'&&BYW[e[0]]&&(WP[i]||[]).length>1?' as '+esc(p==='other'?'other':p):'')+' · '+esc(e[3]||'')+'</span></div>'}
   var fl=$('#fl');listPager(fl,idx,row,300);
   $('#fs').oninput=function(){var q=this.value.trim().toLowerCase();listPager(fl,q?idx.filter(function(i){return V[i][0].toLowerCase().indexOf(q)===0}):idx,row,300)};
   fl.onclick=function(e){if(e.target.closest('.spk')||e.target.closest('.more'))return;var r=e.target.closest('.word');if(r&&r.dataset.w)wordModal(V[+r.dataset.w-1])};
 }
 function meanView(p){p=p||'all';setTitle('Meanings by frequency');var R=senseRank();
-  var idx=R.order.filter(function(i){return posOk([SEN[i][1]],p)});
-  var h=vocabModes('mean')+'<div class="card"><b>'+idx.length.toLocaleString()+' meanings, most frequent first</b>'+withZh('<div class="small muted">Each line is one meaning of one word, ranked on its own. The first meaning of a word can be near the top while its other meanings are far down. The number is an estimate: the word\'s frequency times the share of its uses that have this meaning. Tiers show how often the course practises it: <b>A</b> 8 times or more, <b>B</b> 6, <b>C</b> 3.</div>','每一行是一个词的一个义项，单独排名。一个词的第一个意思可能排在很前面，其他意思排得很后。数字是估算值：词频乘以这个意思在该词用法里的占比。等级表示课程练习它的次数：A 至少 8 次，B 6 次，C 3 次。')+posSeg(p)+'</div><input class="search" id="ms" placeholder="Find a word…"><div class="card" style="padding:0 12px" id="ml"></div>';
+  var idx=R.order.filter(function(i){return posOk([SEN[i][1]],p)});if(isRev('mean'))idx=idx.slice().reverse();
+  var h=vocabModes('mean')+'<div class="card"><b>'+idx.length.toLocaleString()+' meanings, '+(isRev('mean')?'rarest first':'most frequent first')+'</b>'+withZh('<div class="small muted">Each line is one meaning of one word, ranked on its own. The first meaning of a word can be near the top while its other meanings are far down. The number is an estimate: the word\'s frequency times the share of its uses that have this meaning. Tiers show how often the course practises it: <b>A</b> 8 times or more, <b>B</b> 6, <b>C</b> 3.</div>','每一行是一个词的一个义项，单独排名。一个词的第一个意思可能排在很前面，其他意思排得很后。数字是估算值：词频乘以这个意思在该词用法里的占比。等级表示课程练习它的次数：A 至少 8 次，B 6 次，C 3 次。')+posSeg(p)+dirSeg('mean')+'</div><input class="search" id="ms" placeholder="Find a word…"><div class="card" style="padding:0 12px" id="ml"></div>';
   $('main').innerHTML=h;bindModes();
-  [].forEach.call(document.querySelectorAll('.possel button'),function(b){b.onclick=function(){go('mean/'+b.dataset.p)}});
+  [].forEach.call(document.querySelectorAll('.possel button'),function(b){b.onclick=function(){go('mean/'+b.dataset.p)}});bindDir('mean',function(){meanView(p)});
   function row(i){var s=SEN[i],w=sw(i);return '<div class="mrow"><span class="fr">'+R[i]+'</span><div style="flex:1"><button class="spk" data-say="'+esc(w)+'">🔊</button> <b>'+esc(w)+'</b> <span class="tag">'+esc(s[1])+'</span> <span class="tag">'+(BYW[w].length>1?'meaning '+(BYW[w].indexOf(i)+1)+' of '+BYW[w].length:'one meaning')+'</span> <span class="tag tier'+s[6]+'">'+s[6]+'</span><div>'+md(s[3])+' <span class="small muted">· about '+fmtPM(s[7])+' per million</span></div><div class="small"><i>'+hl(s[4][0][0],s[4][0][1]||w)+'</i>'+(SL[i]&&BYID[SL[i]]?' · <a href="#lesson/'+SL[i]+'">'+esc(BYID[SL[i]].title)+'</a>':'')+'</div></div></div>'}
   var ml=$('#ml');listPager(ml,idx,row,200);
   $('#ms').oninput=function(){var q=this.value.trim().toLowerCase();listPager(ml,q?idx.filter(function(i){return sw(i).toLowerCase().indexOf(q)===0}):idx,row,200)};
@@ -414,7 +419,7 @@ function noteEditor(ctx,done){
   [].forEach.call(ov.querySelectorAll('.nmic button'),function(b){b.onclick=function(){var on=b.classList.contains('primary');stopRec();if(on)return;
     try{rec=new SR();rec.lang=b.dataset.lang;rec.continuous=true;rec.interimResults=true;var base=ta.value;
       rec.onresult=function(ev){var fin='',tmp='';for(var i=0;i<ev.results.length;i++){if(ev.results[i].isFinal)fin+=ev.results[i][0].transcript;else tmp+=ev.results[i][0].transcript}ta.value=base+(base&&!/\s$/.test(base)?' ':'')+fin+tmp};
-      rec.onerror=function(ev){var st=ov.querySelector('#nmst');stopRec();if(st)st.textContent=ev.error==='not-allowed'?'Microphone not allowed. You can still use the keyboard mic.':'Voice input stopped.'};
+      rec.onerror=function(ev){var st=ov.querySelector('#nmst');stopRec();if(st)st.textContent=ev.error==='not-allowed'?'Microphone not allowed. You can still use the keyboard mic.':(ev.error==='network'||navigator.onLine===false)?'Voice input needs internet here. The keyboard mic may work offline. 此处语音输入需要联网，键盘自带的麦克风可能离线可用。':'Voice input stopped.'};
       rec.onend=function(){if(rec)stopRec()};
       rec.start();b.classList.add('primary');ov.querySelector('#nmst').textContent='Listening… tap again to stop'}catch(e){ov.querySelector('#nmst').textContent='Voice input is not available here. Use the keyboard mic.'}}});
   function close(){stopRec();ov.remove()}
@@ -467,11 +472,30 @@ function searchView(){
     var hits=LESSONS.filter(function(l){return (l.title+' '+(l.zt||'')+' '+l.text).toLowerCase().indexOf(q)>=0}).slice(0,60);
     $('#res').innerHTML='<div class="card toc">'+(hits.length?hits.map(function(l){return '<a href="#lesson/'+l.id+'">'+esc(l.title)+' <span class="small muted">· '+esc(l.stage.title)+'</span></a>'}).join(''):'No lessons found.')+'</div>'};
 }
+function offlineStatus(){
+  var o=$('#offst'),pb=$('#pst');if(!o)return;
+  if(window.NE_INLINE||location.protocol.indexOf('http')!==0){o.textContent='This is the single-file version. It works offline as it is, and progress is stored in this browser.';return}
+  var F=window.NE_FILES||[],tot=0;F.forEach(function(f){tot+=f.n});
+  var mb=function(n){return (n/1048576).toFixed(1)+' MB'};
+  if(!('caches' in window)){o.textContent='This browser cannot save the lessons for offline use.';return}
+  caches.open('native-english-'+window.NE_VER).then(function(c){return Promise.all(F.map(function(f){return c.match(f.u)}))}).then(function(r){
+    var n=r.filter(Boolean).length;
+    var line=n===F.length?'✓ All lessons are saved on this device ('+mb(tot)+'). The app works without internet.':'Saving lessons for offline use: '+n+' of '+F.length+' files.';
+    line+=' Version '+String(window.NE_VER||'').slice(0,7)+'.';
+    if(!(navigator.storage&&navigator.storage.persisted)){o.textContent=line;return}
+    navigator.storage.persisted().then(function(p){
+      o.textContent=line+(p?' Storage is protected.':' The browser may clear this data if the device runs low on space.');
+      if(!p&&pb){pb.style.display='';pb.onclick=function(){navigator.storage.persist().then(function(ok){if(!ok)alert('The browser did not allow it. Adding the app to your Home Screen usually helps.');offlineStatus()})}}
+      else if(pb)pb.style.display='none';
+    });
+  }).catch(function(){o.textContent='Offline status could not be checked.'});
+}
 function settingsView(){
   setTitle('Settings');loadVoices();
   var h='<div class="card"><b>Voice</b><div class="small muted">Choose the English voice used for listening practice. Voices come from your device.</div><select id="vc" class="search" style="margin-top:8px"><option value="">Automatic (US English)</option>'+voices.map(function(v){return '<option '+(v.name===S.voice?'selected':'')+' value="'+esc(v.name)+'">'+esc(v.name+' · '+v.lang)+'</option>'}).join('')+'</select><div class="row"><span class="small">Speed</span><input type="range" id="rt" min="0.5" max="1.3" step="0.05" value="'+S.rate+'"><button class="btn small" data-say="The quick brown fox jumps over the lazy dog.">Test</button></div></div>';
   h+='<div class="card"><b>Chinese explanations</b>'+withZh('<div class="small muted">Every explanation is written in English. A Chinese version is hidden under each “中” button. You can also show all Chinese at once.</div>','所有讲解都是英文的。每段讲解旁边的“中”按钮可以单独显示中文，也可以一次全部显示。')+'<div class="row"><button class="btn" id="zt">'+(S.allzh?'Hide all Chinese':'Show all Chinese')+'</button></div></div>';
   h+='<div class="card"><b>Progress</b><div class="small muted">Progress and writing are stored only on this device.</div><div class="row"><button class="btn" id="ex">Export backup</button><label class="btn">Import backup<input type="file" id="im" accept=".json" style="display:none"></label><button class="btn" id="rs" style="color:var(--bad)">Reset everything</button></div></div>';
+  h+='<div class="card"><b>Offline use</b><div id="offst" class="small" style="margin:6px 0">Checking…</div>'+withZh('<div class="small muted">Add the app to your Home Screen so it opens like an app and the browser keeps its data. <b>iPhone/iPad:</b> Safari → Share → Add to Home Screen. <b>Android:</b> Chrome menu → Install app. <b>Computer:</b> the install icon in the Chrome or Edge address bar. Safari can clear data of websites you have not opened for a few weeks, so on iPhone and iPad the Home Screen app is the safe choice. Export a backup now and then.</div>','把本应用添加到主屏幕，它会像普通 App 一样打开，浏览器也会保留它的数据。<b>iPhone/iPad：</b>Safari → 分享 → 添加到主屏幕。<b>安卓：</b>Chrome 菜单 → 安装应用。<b>电脑：</b>Chrome 或 Edge 地址栏里的安装图标。Safari 会清除几周没打开的网站数据，所以在 iPhone 和 iPad 上用主屏幕 App 最稳妥。建议不时导出备份。')+'<div class="row"><button class="btn" id="pst" style="display:none">Protect saved data</button></div></div>';
   h+='<div class="card small muted">The word list was chosen by hand for everyday life and work, using frequency data from wordfreq (CC BY-SA 4.0) as a guide. Every English definition and example sentence was written for this app. Chinese glosses and phonetics are adapted from ECDICT (MIT License). Literary passages come from public-domain works.</div>';
   $('main').innerHTML=h;
   $('#vc').onchange=function(){S.voice=this.value;save()};
@@ -479,14 +503,17 @@ function settingsView(){
   $('#zt').onclick=function(){S.allzh=!S.allzh;save();applyZh();this.textContent=S.allzh?'Hide all Chinese':'Show all Chinese'};
   $('#ex').onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='native-english-progress.json';a.click()};
   $('#im').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{S=Object.assign(load(),JSON.parse(r.result));save();alert('Progress restored.');route()}catch(e){alert('That file could not be read.')}};r.readAsText(f)};
+  offlineStatus();
   $('#rs').onclick=function(){if(confirm('Delete all progress and writing on this device?')){localStorage.removeItem(KEY);S=load();route()}};
 }
 /* ---------- boot ---------- */
-document.addEventListener('DOMContentLoaded',function(){
+function boot(){
   $('#zhAll').onclick=function(){S.allzh=!S.allzh;save();applyZh()};
   $('#back').onclick=function(){history.length>1?history.back():go('home')};
   [].forEach.call(document.querySelectorAll('.tabbar button'),function(b){b.onclick=function(){go(b.dataset.go)}});
   route();
-  if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(function(){});
-});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
+
+};

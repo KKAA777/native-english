@@ -123,13 +123,13 @@ function match(b){
 
 /* ===== chat: role-play with choices ===== */
 function chat(b){
-  var f=F(b.raw),steps=sp(f[1],';;').map(function(x){var m=x.match(/^([^:]+):\s*(.*)$/);if(!m)return null;if(m[1].trim()==='?'){var p=m[2].split(' = ');return {ch:sp(p[0],' | ').map(function(o){var ok=o.charAt(0)==='*';return {t:ok?o.slice(1):o,ok:ok}}),fb:(p[1]||'').trim()}}return {who:m[1].trim(),t:m[2].trim()}}).filter(Boolean);
+  var f=F(b.raw),steps=sp(f[1],';;').map(function(x){var m=x.match(/^([^:]+):\s*(.*)$/);if(!m)return null;if(m[1].trim()==='?'){var p=m[2].split(' = ');return {ch:sp(p[0],' | ').map(function(o){var q=o.split(' ~ '),x=q[0].trim(),ok=x.charAt(0)==='*';return {t:ok?x.slice(1):x,ok:ok,w:(q[1]||'').trim(),z:(q[2]||'').trim()}}),fb:(p[1]||'').trim()}}return {who:m[1].trim(),t:m[2].trim()}}).filter(Boolean);
   var n=el('<div class="blk prac">'+head('Role-play',f[0])+'<div class="chat"></div><div class="choices"></div><div class="fb"></div><div class="row"><button class="btn small rs">↺ Start again</button></div>'+zh(f[2])+'</div>');
   var log=n.querySelector('.chat'),chs=n.querySelector('.choices'),fb=n.querySelector('.fb'),i=0;
   function bub(who,t,me){log.appendChild(el('<div class="bub'+(me?' me':'')+'"><div class="who">'+esc(who)+'</div>'+md(t)+' <button class="spk" data-say="'+esc(t.replace(/\*/g,''))+'">🔊</button></div>'))}
   function next(){chs.innerHTML='';while(i<steps.length&&!steps[i].ch){bub(steps[i].who,steps[i].t,steps[i].who==='You');i++}
     if(i>=steps.length){fb.className='fb good';fb.textContent='✓ Conversation complete. Read it aloud, taking both parts.';done(n);return}
-    var st=steps[i];shuffle(st.ch).forEach(function(o){var bt=el('<button class="opt">'+md(o.t)+'</button>');bt.__ok=o.ok;bt.onclick=function(){if(o.ok){fb.className='fb good';fb.innerHTML='✓ '+md(st.fb||'Natural and polite.');bub('You',o.t,true);i++;next()}else{bt.classList.add('wrong');bt.disabled=true;fb.className='fb bad';fb.innerHTML=md(st.fb?'Not the best choice. Hint: '+st.fb:'Not the best choice. Try another.')}};chs.appendChild(bt)})}
+    var st=steps[i];shuffle(st.ch).forEach(function(o){var bt=el('<button class="opt">'+md(o.t)+'</button>');bt.__ok=o.ok;bt.onclick=function(){if(o.ok){fb.className='fb good';fb.innerHTML='✓ '+md(st.fb||'Natural and polite.');bub('You',o.t,true);i++;next()}else{bt.classList.add('wrong');bt.disabled=true;fb.className='fb bad';fb.innerHTML=o.w?'✗ '+md(o.w)+(o.z?' '+zh(o.z):'')+'<div class="small muted">Try another.</div>':md(st.fb?'Not the best choice. Hint: '+st.fb:'Not the best choice. Try another.')}};chs.appendChild(bt)})}
   n.querySelector('.rs').onclick=function(){log.innerHTML='';fb.textContent='';i=0;next()};
   next();return n;
 }

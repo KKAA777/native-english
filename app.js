@@ -137,7 +137,7 @@ function quiz(b){
   var opts=shuffle(b.opts);
   var n=el('<div class="blk prac">'+pracHead('Check')+withZh('<div>'+md(b.q)+'</div>',b.qzh)+'<div class="opts"></div><div class="why">'+md(b.why||'')+zhBlock(b.zh)+(b.zh?' <button class="zhbtn" data-zh style="display:inline-block">中</button>':'')+'</div></div>');
   var box=n.querySelector('.opts');
-  opts.forEach(function(o){var bt=el('<button class="opt">'+md(o.text)+'</button>');bt.onclick=function(){if(n.dataset.done)return;n.dataset.done=1;[].forEach.call(box.children,function(c,i){if(opts[i].ok)c.classList.add('right')});if(!o.ok)bt.classList.add('wrong');n.querySelector('.why').classList.add('show');ACT(n)};box.appendChild(bt)});
+  opts.forEach(function(o){var bt=el('<button class="opt">'+md(o.text)+'</button>');bt.onclick=function(){if(n.dataset.done)return;n.dataset.done=1;[].forEach.call(box.children,function(c,i){if(opts[i].ok)c.classList.add('right')});if(!o.ok)bt.classList.add('wrong');[].slice.call(box.querySelectorAll('button.opt')).forEach(function(c,i){var w=opts[i].why;if(w)c.insertAdjacentHTML('afterend','<div class="ow '+(opts[i].ok?'okw':'badw')+'"><b>'+(opts[i].ok?'✓ ':'✗ ')+'</b>'+md(w)+(opts[i].zh?' <button class="zhbtn" data-zh style="display:inline-block">中</button>'+zhBlock(opts[i].zh):'')+'</div>')});n.querySelector('.why').classList.add('show');applyZh();ACT(n)};box.appendChild(bt)});
   return n;
 }
 function fill(b){
@@ -344,7 +344,7 @@ function testView(si,ui){var u=unitOf(+si,+ui);if(!u){homeView();return}var key=
   var ids=[];u.lessons.forEach(function(l){ids=ids.concat(l.lab||[])});
   var qb=[];u.lessons.forEach(function(l){l.blocks.forEach(function(b){if(b.t==='q')qb.push(b)})});
   var qs=shuffle(ids).slice(0,18).map(function(i,k){return qFor(i,ids,['m','w','s'][k%3])});
-  shuffle(qb).slice(0,Math.max(0,25-qs.length)).forEach(function(b){var o=b.opts.map(function(x){return x.text}),a=b.opts.find(function(x){return x.ok}).text;qs.push({sid:-1,k:'Check',p:'<div>'+md(b.q)+'</div>',opts:shuffle(o),ans:a,after:b.why?md(b.why):''})});
+  shuffle(qb).slice(0,Math.max(0,25-qs.length)).forEach(function(b){var o=b.opts.map(function(x){return x.text}),a=b.opts.find(function(x){return x.ok}).text;qs.push({sid:-1,k:'Check',p:'<div>'+md(b.q)+'</div>',opts:shuffle(o),ans:a,after:(b.why?md(b.why):'')+b.opts.filter(function(x){return x.why}).map(function(x){return '<div class="ow '+(x.ok?'okw':'badw')+'"><b>'+(x.ok?'✓ ':'✗ ')+md(x.text)+':</b> '+md(x.why)+'</div>'}).join('')})});
   qs=shuffle(qs);
   var m=$('main');m.innerHTML='<div class="card"><div class="small muted">'+esc(C.stages[si].title)+'</div><b>Unit test · '+esc(u.title)+'</b><div class="small muted">'+qs.length+' questions on the meanings and patterns from this unit. Your best score is saved'+(S.test[key]!=null?' (best so far: '+S.test[key]+'%)':'')+'.</div><div class="run"></div></div>';
   runner(m.querySelector('.run'),qs,{pool:ids,done:function(p){S.test[key]=Math.max(S.test[key]||0,p);save()},next:['Back to '+C.stages[si].title,function(){go('stage/'+C.stages[si].id)}]})}

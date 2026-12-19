@@ -2,7 +2,7 @@
 
 An offline web app for adults who learned English at school and university and want to use it again, the way native speakers do.
 
-- 280 lessons so far: Foundations (primary-school level, quick refresh), Core English I and II (middle and high school level, the bulk of the course), Going Further (university level), and practical North American life lessons on housing, shopping, health, money, family life, finding a job and more, with US spelling and Canadian usage labeled
+- 290 lessons so far: Foundations (primary-school level, quick refresh), Core English I and II (middle and high school level, the bulk of the course), Going Further (university level), and practical North American life lessons on housing, shopping, health, money, family life, finding a job, everyday work life and more, with US spelling and Canadian usage labeled
 - Each lesson starts with examples to notice, then shows the pattern, then gets you using it
 - Grammar is shown, not translated: tense timelines, a preposition scene, politeness and certainty sliders, sorting and matching games, decision trees and short role-plays
 - Real conversation and work skills: giving opinions, disagreeing politely, meetings, calls, requests, complaints, telling stories, explaining processes

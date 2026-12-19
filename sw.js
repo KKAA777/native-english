@@ -1,6 +1,6 @@
-const CACHE='native-english-d0775e7b64';
+const CACHE='native-english-051c356a25';
 const SHELL=["./","index.html","app.css","app.js","viz.js","boot.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","icon-maskable-512.png"];
-const DATA=["data/found.b4722e02d1.json","data/core1.e14832e902.json","data/core2.d2cab3cb71.json","data/uni.01e197cf00.json","data/blocks-found.9e1e267a52.json","data/blocks-core1.31e78dbfc3.json","data/blocks-core2.f4e3b536dc.json","data/blocks-uni.c4f348d3d5.json","data/meta.c02e4aa1fb.json","data/senses.f89b92e82a.json","data/patterns.c2936e811a.json","data/vocab.33ee81e773.json"];
+const DATA=["data/found.133873a84f.json","data/core1.0b5a14b93b.json","data/core2.a1cffe772a.json","data/uni.2b357ce4ec.json","data/blocks-found.9e1e267a52.json","data/blocks-core1.31e78dbfc3.json","data/blocks-core2.34a0376dd7.json","data/blocks-uni.c4f348d3d5.json","data/meta.c02e4aa1fb.json","data/senses.e65b75b1d2.json","data/patterns.953e83cf8a.json","data/vocab.33ee81e773.json"];
 function fresh(c,u){return fetch(new Request(u,{cache:'reload'})).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return c.put(u,r)})}
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>Promise.all(SHELL.map(u=>fresh(c,u)).concat(DATA.map(u=>caches.match(u).then(h=>h?c.put(u,h):fresh(c,u)))))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k.indexOf('native-english-')===0).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

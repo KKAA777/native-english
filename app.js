@@ -71,7 +71,7 @@ function homeView(){
   var far=-1;LESSONS.forEach(function(l,i){if(!l.rd&&S.done[l.id])far=i});var nxt=(S.last&&BYID[S.last])||LESSONS.find(function(l,i){return !S.done[l.id]&&!(l.rd&&i<far)})||LESSONS.find(function(l){return !S.done[l.id]})||LESSONS[0];
   var h='<div class="hero card"><div class="muted small">From first words to university English</div><h1>Learn English the way native speakers grow up with it</h1>'+
   withZh('<p class="muted" style="margin:4px 0">For adults who learned English at school and university and want it back, the way native speakers use it. Most of the course sits at middle and high school level: clauses, tenses, word forms, real conversations, discussion and clear writing. Grammar is shown, not translated: timelines, scenes, sliders and role-plays you can try.</p>','给在中学和大学学过英语、想重新拾起来的成年人，按母语者的方式来用英语。课程主体是初中和高中水平：从句、时态、词性转换、真实对话、讨论和清晰写作。语法用看得见的方式呈现，而不是靠翻译：可操作的时间线、场景、滑块和情景对话。')+
-  '<div class="bar"><i style="width:'+(tot?dn/tot*100:0)+'%"></i></div><div class="small muted" style="margin-top:4px">'+dn+' of '+tot+' lessons done'+(RDS.length?' · '+rdn+' of '+RDS.length+' Review Days':'')+'</div>'+
+  '<div class="bar"><i style="width:'+(tot?dn/tot*100:0)+'%"></i></div><div class="small muted" style="margin-top:4px">'+dn+' of '+tot+' lessons done'+(RDS.length?' · '+rdn+' of '+RDS.length+' Review Days':'')+(function(){var un=0,ud=0;C.stages.forEach(function(st){st.units.forEach(function(u){var c=u.lessons.filter(function(l){return !l.rd});if(!c.length)return;un++;if(c.every(function(l){return S.done[l.id]}))ud++})});return ' · '+ud+' of '+un+' units finished'})()+'</div>'+
   '<div class="row"><button class="btn primary" id="cont">Continue: '+esc(nxt.title)+'</button></div></div>'+dashboard()+'<div class="grid">';
   C.stages.forEach(function(st){var s=stageStats(st);h+='<div class="card stage" data-st="'+st.id+'"><div class="age">'+esc(st.age)+'</div><h3>'+esc(st.title)+'</h3><div class="small muted">'+esc(st.blurb||'')+'</div><div class="zh">'+esc(st.zh||'')+'</div><div class="bar"><i style="width:'+(s.n?s.d/s.n*100:0)+'%"></i></div><div class="small muted">'+s.d+' / '+s.n+' lessons'+(s.rn?' · '+s.rd+' / '+s.rn+' Review Days':'')+'</div></div>'});
   h+='</div><div class="card"><b>Vocabulary</b><div class="small muted">'+V.length.toLocaleString()+' high-frequency words in 7 levels, with definitions, examples and flashcards.</div><div class="row"><button class="btn" onclick="location.hash=\'vocab\'">Open word list</button><button class="btn" onclick="location.hash=\'cards/'+(S.level||0)+'\'">Flashcards</button></div></div>';
@@ -93,6 +93,7 @@ function lessonView(id){
   if(needBlocks(l.stage,function(){if(location.hash.slice(1)==='lesson/'+id)lessonView(id)}))return;
   S.last=id;save();setTitle(l.stage.title);
   var h='<div class="lesson"><div class="muted small"><a href="#stage/'+l.stage.id+'">'+esc(l.stage.title)+'</a> · '+esc(l.unit.title)+'</div><h1>'+esc(l.title)+'</h1>'+(l.zt?'<div class="zh">'+esc(l.zt)+'</div>':'')+linksRow(l);
+  if(l.mins){var pn=l.pair&&BYID[l.pair];h+='<div class="small muted" style="margin:4px 0">'+(pn?withZh('About '+l.mins+' minutes. This one is short, so today, go on to the next lesson too: <b>'+esc(pn.title)+'</b> (about '+(l.mins+(pn.mins||0))+' minutes for both).','本课大约 '+l.mins+' 分钟。这一课比较短，今天可以接着学下一课：'+esc(pn.title)+'（两课合计约 '+(l.mins+(pn.mins||0))+' 分钟）。'):l.paired?withZh('About '+l.mins+' minutes. This is the second part of today\'s study.','本课大约 '+l.mins+' 分钟。这是今天学习的第二部分。'):l.gap?withZh('About '+l.mins+' minutes. Do this one about '+l.gap+' days after the one before it. The gaps get longer on purpose, so the meanings stay in long-term memory.','大约 '+l.mins+' 分钟。请在上一个复习日之后大约 '+l.gap+' 天再做这一个。间隔有意越来越长，这样义项能留在长期记忆里。'):withZh('About '+l.mins+' minutes.','本课大约 '+l.mins+' 分钟。'))+'</div>'}
   if(l.goal)h+='<div class="goal">'+withZh('<b>Goal:</b> '+md(l.goal[0]),l.goal[1])+'</div>';
   h+='<div id="blks"></div><div class="row" style="margin-top:20px"><button class="btn primary" id="done">'+(S.done[id]?'✓ Completed':'Mark lesson complete')+'</button></div>';
   var prev=LESSONS[l.idx-1],next=LESSONS[l.idx+1];
@@ -165,7 +166,7 @@ function order(b){
   function draw(){pl.innerHTML='';pool.forEach(function(x){var c=el('<button class="chip">'+esc(x.w)+'</button>');c.onclick=function(){ans.appendChild(mk(x));c.remove()};pl.appendChild(c)})}
   function mk(x){var c=el('<button class="chip">'+esc(x.w)+'</button>');c.dataset.w=x.w;c.onclick=function(){c.remove();var p=el('<button class="chip">'+esc(x.w)+'</button>');p.onclick=function(){ans.appendChild(mk(x));p.remove()};pl.appendChild(p)};return c}
   draw();var bs=n.querySelectorAll('.row .btn');
-  bs[0].onclick=function(){var got=[].map.call(ans.children,function(c){return c.dataset.w}).join(' ');var ok=same(got,b.s)||(b.alt||[]).some(function(a){return same(a,got)});fb.className='fb '+(ok?'good':'bad');fb.textContent=ok?'✓ Natural!':'Not quite natural yet.';if(ok){speak(b.s);ACT(n)}};
+  bs[0].onclick=function(){var got=[].map.call(ans.children,function(c){return c.dataset.w}).join(' ');var ok=same(got,b.s)||(b.alt||[]).some(function(a){return same(a,got)});fb.className='fb '+(ok?'good':'bad');fb.textContent=ok?'✓ Natural!':'Not quite natural yet.';if(ok){speak(b.s);ACT(n);sayAloud(n,b.s)}};
   bs[1].onclick=function(){ans.innerHTML='';draw();fb.textContent=''};
   bs[2].onclick=function(){fb.className='fb';fb.textContent=b.s;speak(b.s)};
   return n;
@@ -175,14 +176,25 @@ function say(b){
   var bs=n.querySelectorAll('.row .btn'),fb=n.querySelector('.fb'),plain=b.s.replace(/\*/g,'');
   bs[0].onclick=function(){speak(plain)};
   bs[1].onclick=function(){var r=S.rate;S.rate=0.6;speak(plain);S.rate=r};
-  if(Rec)bs[2].onclick=function(){
+  if(Rec)bs[2].onclick=function(){recCheck(plain,fb)};
+  return n;
+}
+function recCheck(plain,fb){
     if(navigator.onLine===false){fb.className='fb bad';fb.innerHTML=esc('Speech checking needs an internet connection on most devices. Listening and everything else still work offline.')+'<div class="zh show">大多数设备上，语音识别需要联网。听读和其他功能断网也能用。</div>';return}
     try{var r=new Rec();r.lang='en-US';r.interimResults=false;r.maxAlternatives=1;fb.className='fb rec';fb.textContent='Listening…';
       r.onresult=function(e){var heard=e.results[0][0].transcript;var want=norm(plain).split(' '),got=norm(heard).split(' ');var hit=0;var html=want.map(function(w){var ok=got.indexOf(w)>=0;if(ok)hit++;return '<span class="'+(ok?'hl-ok':'hl-miss')+'">'+esc(w)+'</span>'}).join(' ');fb.className='fb';fb.innerHTML='Heard: “'+esc(heard)+'”<br>'+html+'<br>'+Math.round(hit/want.length*100)+'% of the words matched.'};
       r.onerror=function(e){fb.className='fb bad';fb.textContent=e.error==='network'?'Speech checking needs an internet connection on most devices. Listening and everything else still work offline.':'Could not listen ('+e.error+'). Check microphone permission.'};
       r.start()}catch(e){fb.textContent='Speech recognition is not available here.'}
-  };
-  return n;
+}
+function sayAloud(n,s){
+  if(n.querySelector('.aloud'))return;var plain=s.replace(/\*/g,'');
+  var a=el('<div class="aloud"><div class="small" style="margin-top:8px"><b>Now say it aloud</b>, with the same rhythm.</div><div class="zh">现在把这句话大声说出来，节奏和录音一样。</div><div class="row"><button class="btn small">🔊 Again</button><button class="btn small">🐢 Slow</button>'+(Rec?'<button class="btn small">🎙 Record me</button>':'')+'<button class="btn small">✓ I said it</button></div><div class="fb"></div></div>');
+  var bs=a.querySelectorAll('.btn'),fb=a.querySelector('.fb');
+  bs[0].onclick=function(){speak(plain)};
+  bs[1].onclick=function(){var r=S.rate;S.rate=0.6;speak(plain);S.rate=r};
+  if(Rec)bs[2].onclick=function(){recCheck(plain,fb)};
+  bs[bs.length-1].onclick=function(){fb.className='fb good';fb.textContent='✓ Nice. Saying it out loud helps it stick.';this.disabled=true};
+  n.appendChild(a);
 }
 function write(b,key){
   var n=el('<div class="blk prac">'+pracHead(b.kind||'Write')+withZh('<div>'+md(b.prompt)+'</div>',b.zh)+'<textarea placeholder="Write here. Your writing is saved on this device."></textarea><div class="row"><button class="btn small">Show model answer</button><span class="small muted wc"></span></div><div class="model">'+md(b.model||'')+(b.check&&b.check.length?'<div style="margin-top:8px"><b>Check your own writing:</b><br>'+b.check.map(function(c){return '☐ '+md(c)}).join('<br>')+'</div>':'')+'</div></div>');

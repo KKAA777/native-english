@@ -68,7 +68,7 @@ function stageStats(st){var n=0,d=0,rn=0,rd=0;st.units.forEach(function(u){u.les
 function homeView(){
   setTitle('Native English');
   var m=$('main'),CORE=LESSONS.filter(function(l){return !l.rd}),RDS=LESSONS.filter(function(l){return l.rd}),tot=CORE.length,dn=CORE.filter(function(l){return S.done[l.id]}).length,rdn=RDS.filter(function(l){return S.done[l.id]}).length;
-  var nxt=(S.last&&BYID[S.last])||LESSONS.find(function(l){return !S.done[l.id]})||LESSONS[0];
+  var far=-1;LESSONS.forEach(function(l,i){if(!l.rd&&S.done[l.id])far=i});var nxt=(S.last&&BYID[S.last])||LESSONS.find(function(l,i){return !S.done[l.id]&&!(l.rd&&i<far)})||LESSONS.find(function(l){return !S.done[l.id]})||LESSONS[0];
   var h='<div class="hero card"><div class="muted small">From first words to university English</div><h1>Learn English the way native speakers grow up with it</h1>'+
   withZh('<p class="muted" style="margin:4px 0">For adults who learned English at school and university and want it back, the way native speakers use it. Most of the course sits at middle and high school level: clauses, tenses, word forms, real conversations, discussion and clear writing. Grammar is shown, not translated: timelines, scenes, sliders and role-plays you can try.</p>','给在中学和大学学过英语、想重新拾起来的成年人，按母语者的方式来用英语。课程主体是初中和高中水平：从句、时态、词性转换、真实对话、讨论和清晰写作。语法用看得见的方式呈现，而不是靠翻译：可操作的时间线、场景、滑块和情景对话。')+
   '<div class="bar"><i style="width:'+(tot?dn/tot*100:0)+'%"></i></div><div class="small muted" style="margin-top:4px">'+dn+' of '+tot+' lessons done'+(RDS.length?' · '+rdn+' of '+RDS.length+' Review Days':'')+'</div>'+
